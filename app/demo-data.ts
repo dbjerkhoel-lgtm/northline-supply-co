@@ -1,0 +1,102 @@
+export type Category="Safety & PPE"|"Fasteners & Hardware"|"Packaging Supplies"|"Facility Maintenance"|"Tools & Accessories"|"Industrial Consumables";
+export type Product={id:string;sku:string;name:string;category:Category;description:string;unit:"Each"|"Box"|"Case"|"Pack"|"Pallet";price:number;cost:number;availability:string;reorder:number;supplierId:string;storage:string;featured:boolean;status:"Published"|"Hidden"|"Archived";image:string};
+export type Location={id:string;warehouse:"Warehouse A"|"Warehouse B";zone:string;label:string;active:boolean;type:string};
+export type Balance={sku:string;locationId:string;onHand:number;reserved:number;held:number;lastMovement:string};
+export type Movement={id:string;at:string;actor:string;sku:string;source:string;destination:string;quantity:number;unit:string;reason:string;reference:string;beforeSource:number;afterSource:number;beforeDestination:number;afterDestination:number};
+export type OrderStatus="Quote requested"|"Accepted"|"Allocated"|"Picking"|"Picked"|"Packed"|"Ready for dispatch"|"Dispatched"|"Shortage";
+export type Order={id:string;customerId:string;customerName:string;email:string;createdAt:string;status:OrderStatus;lines:{sku:string;name:string;qty:number;unit:string;price:number;reserved:number;picked:number}[];total:number;tracking:{at:string;label:string}[];packageId?:string;allocationPosted?:boolean};
+export type PurchaseOrder={id:string;supplierId:string;status:"Open"|"Part received"|"Received"|"Draft";expectedAt:string;lines:{sku:string;expected:number;received:number;damaged:number}[];postedReceipts:string[];approved:boolean};
+export type Task={id:string;type:string;title:string;status:"Open"|"In progress"|"Complete"|"Exception";priority:"Low"|"Normal"|"High"|"Critical";assignee:string;due:string;related:string;sku?:string;source?:string;destination?:string;qty?:number;completedAt?:string};
+export type ExceptionItem={id:string;type:string;severity:"Low"|"Medium"|"High"|"Critical";status:"Open"|"Investigating"|"Resolved";owner:string;sku?:string;location?:string;notes:string;resolution?:string};
+export type Audit={id:string;at:string;actor:string;area:string;action:string;record:string;detail:string};
+export type TeamMember={id:string;name:string;role:"Owner"|"Warehouse Manager"|"Inventory Controller"|"Receiver"|"Picker/Packer"|"Viewer";status:"Active"|"Invited";permissions:Record<string,string[]>};
+export type CycleCount={id:string;locationId:string;sku:string;expected:number;counted?:number;variance?:number;status:"Open"|"Recount"|"Pending approval"|"Approved";assignee:string};
+
+const categorySeeds:Record<Category,{code:string;unit:Product["unit"];supplier:string;storage:string;items:string[]}>= {
+ "Safety & PPE":{code:"PPE",unit:"Case",supplier:"SUP-01",storage:"Dry, ambient",items:["Nitrile Work Gloves — M","Nitrile Work Gloves — L","ANSI Safety Glasses","High-Visibility Vest — M","High-Visibility Vest — L","Foam Earplug Dispenser","N95 Dust Mask Pack","Hard Hat — White","Hard Hat — Yellow","Cut-Resistant Gloves","Face Shield Assembly","First Aid Refill Kit"]},
+ "Fasteners & Hardware":{code:"FST",unit:"Box",supplier:"SUP-02",storage:"Dry, ambient",items:["Hex Bolt 1/4 × 2 in","Hex Bolt 3/8 × 3 in","Zinc Flat Washer 1/4 in","Zinc Lock Nut 3/8 in","Deck Screw #10 × 3 in","Concrete Anchor 3/8 in","Machine Screw #8 × 1 in","Hose Clamp 1–2 in","Cotter Pin Assortment","Cable Tie 8 in — Black","Threaded Rod 3/8 × 36 in","Wall Anchor Kit"]},
+ "Packaging Supplies":{code:"PKG",unit:"Pack",supplier:"SUP-03",storage:"Dry; keep cartons flat",items:["Corrugated Carton 12 × 10 × 8","Corrugated Carton 18 × 14 × 12","Reinforced Carton 24 × 18 × 18","Kraft Packing Paper","Bubble Cushion Roll","Stretch Wrap 18 in","Clear Carton Tape 2 in","Filament Tape 1 in","Shipping Label 4 × 6","Packing Slip Envelope","Poly Mailer 12 × 15","Edge Protector 36 in"]},
+ "Facility Maintenance":{code:"FAC",unit:"Case",supplier:"SUP-04",storage:"Ambient; chemicals segregated",items:["Industrial Hand Cleaner","Absorbent Shop Towel","Neutral Floor Cleaner","Heavy-Duty Degreaser","Trash Liner 33 gal","Trash Liner 55 gal","Microfiber Cloth Pack","Push Broom 24 in","Wet Mop Head","Safety Cone 28 in","LED Utility Bulb","Spill Absorbent Granules"]},
+ "Tools & Accessories":{code:"TLS",unit:"Each",supplier:"SUP-05",storage:"Secure tool storage",items:["Tape Measure 25 ft","Utility Knife","Replacement Blade Pack","Combination Wrench Set","Magnetic Bit Set","Dead Blow Hammer","Locking Pliers 10 in","Adjustable Wrench 12 in","Step Drill Bit Set","Inspection Flashlight","Caulk Gun","Digital Multimeter"]},
+ "Industrial Consumables":{code:"CON",unit:"Case",supplier:"SUP-06",storage:"Ambient; segregate aerosols",items:["Penetrating Lubricant","White Lithium Grease","Silicone Sealant — Clear","Blue Threadlocker","Anti-Seize Compound","Electrical Contact Cleaner","Cutting Fluid","Shop Marking Paint — Yellow","Duct Tape — Silver","Abrasive Disc 4.5 in","Wire Wheel 3 in","Disposable Shop Rag"]},
+};
+
+export const suppliers=[
+ {id:"SUP-01",name:"Granite Ridge Safety",lead:5,terms:"Net 30"},{id:"SUP-02",name:"TrueSpan Hardware",lead:7,terms:"Net 30"},{id:"SUP-03",name:"Packline Materials",lead:4,terms:"Net 15"},{id:"SUP-04",name:"Civic Facility Supply",lead:6,terms:"Net 30"},{id:"SUP-05",name:"Westmark Tool Group",lead:9,terms:"Net 45"},{id:"SUP-06",name:"Meridian Industrial",lead:8,terms:"Net 30"},{id:"SUP-07",name:"North Coast Paper",lead:5,terms:"Net 30"},
+];
+
+export const products:Product[]=Object.entries(categorySeeds).flatMap(([category,seed],ci)=>seed.items.map((name,i)=>({
+ id:`prod-${seed.code.toLowerCase()}-${String(i+1).padStart(2,"0")}`,sku:`NL-${seed.code}-${String(i+1).padStart(3,"0")}`,name,category:category as Category,
+ description:`Commercial-grade ${name.toLowerCase()} selected for dependable day-to-day shop, field, and facility use.`,unit:seed.unit,
+ price:Number((8.4+ci*4.25+i*2.15).toFixed(2)),cost:Number((5.1+ci*2.7+i*1.28).toFixed(2)),availability:"In stock",reorder:12+(i%4)*6,supplierId:seed.supplier,storage:seed.storage,featured:i<1,status:"Published",image:`${seed.code}-${(i%4)+1}`
+})));
+
+const loc=(id:string,warehouse:Location["warehouse"],zone:string,label:string,type:string,active=true):Location=>({id,warehouse,zone,label,type,active});
+export const locations:Location[]=[
+ loc("A-RECV-01","Warehouse A","Receiving Dock","Receiving lane 1","Receiving"),loc("A-HOLD-01","Warehouse A","Quality Hold","Quality hold cage","Hold"),
+ ...["A","B","C"].flatMap((a,ai)=>[1,2,3].flatMap(r=>[1,2].map(l=>loc(`A-${a}${String(r).padStart(2,"0")}-R${String(r).padStart(2,"0")}-L0${l}`,"Warehouse A",`Aisle ${a}`,`Aisle ${a} · Bay ${r} · Level ${l}`,ai===2?"Reserve":"Pick face")))),
+ loc("A-BULK-01","Warehouse A","Bulk Storage","Bulk pallet row 1","Bulk"),loc("A-PICK-01","Warehouse A","Picking Area","Pick consolidation","Staging"),loc("A-PACK-01","Warehouse A","Packing","Packing lane 1","Packing"),loc("A-DISP-01","Warehouse A","Dispatch","Dispatch lane 1","Dispatch"),
+ loc("B-RECV-01","Warehouse B","Receiving","Receiving lane 1","Receiving"),loc("B-STOR-01","Warehouse B","Storage","Storage row 1","Reserve"),loc("B-STOR-02","Warehouse B","Storage","Storage row 2","Reserve"),loc("B-STOR-03","Warehouse B","Storage","Storage row 3","Reserve"),loc("B-DISP-01","Warehouse B","Dispatch","Dispatch lane 1","Dispatch"),loc("B-INACTIVE-01","Warehouse B","Storage","Retired overflow cage","Reserve",false),
+];
+
+export const customers=["Caldera Mechanical","Oak & Wire Fabrication","Crestline Property Care","North Bay Repair","Tandem Buildworks","Fieldstone Maintenance","Redwood Mill Services","Atlas Commercial Interiors","Summit Pump & Valve","Harborline Contractors"].map((name,i)=>({id:`CUS-${101+i}`,name,email:`orders@${name.toLowerCase().replace(/[^a-z]+/g,"")}.example.test`,terms:i%3===0?"Net 30":"Quote"}));
+
+const stamp=(h:number,m=0)=>`2026-10-09T${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}:00.000Z`;
+export const initialBalances:Balance[]=products.flatMap((p,i)=>{
+ const primary=locations[2+(i%18)].id;const qty=8+(i*7)%64;const rows=[{sku:p.sku,locationId:primary,onHand:qty,reserved:i%5===0?Math.min(4,qty):0,held:i%17===0?2:0,lastMovement:stamp(7+(i%9),i%60)}];
+ if(i%6===0)rows.push({sku:p.sku,locationId:"B-STOR-0"+((i%3)+1),onHand:18+(i%22),reserved:0,held:0,lastMovement:stamp(6+(i%8),15)});return rows;
+});
+
+export const initialMovements:Movement[]=products.slice(0,24).map((p,i)=>({id:`MV-26${String(780-i).padStart(4,"0")}`,at:stamp(7+(i%10),i*2),actor:i%3===0?"Maya Chen":"Jorge Ruiz",sku:p.sku,source:i%4===0?"A-RECV-01":"A-B01-R01-L01",destination:i%4===0?initialBalances.find(b=>b.sku===p.sku)!.locationId:"A-PICK-01",quantity:2+(i%8),unit:p.unit,reason:i%4===0?"Putaway":"Pick",reference:i%4===0?`PO-260${31+i%3}`:`SO-26${120+i}`,beforeSource:30,afterSource:25,beforeDestination:12,afterDestination:17}));
+
+export const initialOrders:Order[]=Array.from({length:12},(_,i)=>{
+ const c=customers[i%customers.length],p1=products[(i*5)%products.length],p2=products[(i*5+7)%products.length];
+ const status:OrderStatus=i<2?"Picking":i<4?"Allocated":i<6?"Accepted":i<8?"Ready for dispatch":i<10?"Dispatched":"Quote requested";
+ return {id:`SO-26${132-i}`,customerId:c.id,customerName:c.name,email:c.email,createdAt:stamp(8+(i%8),i*3),status,lines:[{sku:p1.sku,name:p1.name,qty:3+i%4,unit:p1.unit,price:p1.price,reserved:["Allocated","Picking"].includes(status)?3+i%4:0,picked:status==="Picking"?1:0},{sku:p2.sku,name:p2.name,qty:2+i%3,unit:p2.unit,price:p2.price,reserved:0,picked:0}],total:Number(((3+i%4)*p1.price+(2+i%3)*p2.price).toFixed(2)),tracking:[{at:stamp(8+(i%8),i*3),label:"Order received"}],allocationPosted:["Allocated","Picking"].includes(status)};
+});
+
+export const initialPOs:PurchaseOrder[]=[
+ {id:"PO-26042",supplierId:"SUP-03",status:"Open",expectedAt:"2026-10-09",lines:[{sku:"NL-PKG-007",expected:48,received:0,damaged:0},{sku:"NL-PKG-009",expected:60,received:0,damaged:0}],postedReceipts:[],approved:true},
+ {id:"PO-26041",supplierId:"SUP-01",status:"Part received",expectedAt:"2026-10-08",lines:[{sku:"NL-PPE-002",expected:36,received:20,damaged:1},{sku:"NL-PPE-003",expected:24,received:24,damaged:0}],postedReceipts:["PO-26041-1"],approved:true},
+ {id:"PO-26040",supplierId:"SUP-06",status:"Open",expectedAt:"2026-10-11",lines:[{sku:"NL-CON-001",expected:24,received:0,damaged:0}],postedReceipts:[],approved:true},
+ {id:"PO-26043",supplierId:"SUP-02",status:"Draft",expectedAt:"2026-10-18",lines:[{sku:"NL-FST-005",expected:40,received:0,damaged:0}],postedReceipts:[],approved:false},
+];
+
+export const initialTasks:Task[]=[
+ {id:"TSK-401",type:"Receive PO",title:"Receive Packline delivery",status:"Open",priority:"High",assignee:"Maya Chen",due:"09:30",related:"PO-26042"},
+ {id:"TSK-402",type:"Putaway",title:"Put away glove receipt",status:"Open",priority:"Normal",assignee:"Jorge Ruiz",due:"10:15",related:"PO-26041",sku:"NL-PPE-002",source:"A-RECV-01",destination:"A-A01-R01-L01",qty:20},
+ {id:"TSK-403",type:"Pick order",title:"Pick Caldera order",status:"In progress",priority:"High",assignee:"Nia Cole",due:"11:00",related:"SO-26132"},
+ {id:"TSK-404",type:"Pick order",title:"Pick Oak & Wire order",status:"Open",priority:"Normal",assignee:"Theo Grant",due:"11:30",related:"SO-26131"},
+ {id:"TSK-405",type:"Cycle count",title:"Count aisle B pick face",status:"Open",priority:"Normal",assignee:"Avery Moss",due:"13:00",related:"CC-118"},
+ {id:"TSK-406",type:"Investigate shortage",title:"Investigate missing tape",status:"Exception",priority:"Critical",assignee:"Rina Patel",due:"09:00",related:"EX-209"},
+ {id:"TSK-407",type:"Replenish",title:"Replenish safety glasses",status:"Open",priority:"High",assignee:"Jorge Ruiz",due:"12:30",related:"NL-PPE-003"},
+ {id:"TSK-408",type:"Pack order",title:"Pack Atlas Interiors",status:"Open",priority:"Normal",assignee:"Nia Cole",due:"14:00",related:"SO-26125"},
+];
+
+export const initialExceptions:ExceptionItem[]=[
+ {id:"EX-209",type:"Short pick",severity:"Critical",status:"Investigating",owner:"Rina Patel",sku:"NL-PKG-007",location:"A-B02-R02-L01",notes:"Two cases missing during pick. Verify adjacent bay and receiving."},
+ {id:"EX-208",type:"Receiving discrepancy",severity:"Medium",status:"Open",owner:"Maya Chen",sku:"NL-PPE-002",location:"A-HOLD-01",notes:"One case damaged on PO-26041 and moved to hold."},
+ {id:"EX-207",type:"Cycle count variance",severity:"High",status:"Open",owner:"Avery Moss",sku:"NL-FST-005",location:"A-A02-R02-L01",notes:"Prior count differed by four boxes; recount required."},
+ {id:"EX-206",type:"Low stock",severity:"Medium",status:"Open",owner:"Rina Patel",sku:"NL-CON-001",location:"A-C01-R01-L01",notes:"Available quantity below reorder threshold; open PO due in two days."},
+];
+
+export const initialCounts:CycleCount[]=[
+ {id:"CC-118",locationId:"A-B01-R01-L01",sku:"NL-PKG-004",expected:initialBalances.find(b=>b.sku==="NL-PKG-004")?.onHand??24,status:"Open",assignee:"Avery Moss"},
+ {id:"CC-117",locationId:"A-A02-R02-L01",sku:"NL-FST-005",expected:22,counted:18,variance:-4,status:"Recount",assignee:"Theo Grant"},
+];
+
+export const team:TeamMember[]=[
+ {id:"TM-01",name:"Elena North",role:"Owner",status:"Active",permissions:{All:["View","Create","Edit","Approve","Dispatch","Manage access"]}},
+ {id:"TM-02",name:"Rina Patel",role:"Warehouse Manager",status:"Active",permissions:{Inventory:["View","Edit","Adjust"],Operations:["View","Edit","Dispatch"],Purchasing:["View","Create","Approve"],Reports:["View"],Team:["View"]}},
+ {id:"TM-03",name:"Avery Moss",role:"Inventory Controller",status:"Active",permissions:{Inventory:["View","Edit","Adjust","Approve counts"],Operations:["View","Edit"],Reports:["View"],Purchasing:["View","Create"]}},
+ {id:"TM-04",name:"Maya Chen",role:"Receiver",status:"Active",permissions:{Inventory:["View","Edit"],Receiving:["View","Edit"],Operations:["View"]}},
+ {id:"TM-05",name:"Nia Cole",role:"Picker/Packer",status:"Active",permissions:{Inventory:["View"],Fulfillment:["View","Edit"],Operations:["View"]}},
+ {id:"TM-06",name:"Theo Grant",role:"Picker/Packer",status:"Active",permissions:{Inventory:["View"],Fulfillment:["View","Edit"],Operations:["View"]}},
+ {id:"TM-07",name:"Sam Lee",role:"Viewer",status:"Active",permissions:{Inventory:["View"],Operations:["View"],Reports:["View"]}},
+];
+
+export const initialAudit:Audit[]=[
+ {id:"AUD-310",at:stamp(9,12),actor:"Nia Cole",area:"Fulfillment",action:"Confirmed pick quantity",record:"SO-26132",detail:"Picked 1 case from A-A01-R01-L01."},
+ {id:"AUD-309",at:stamp(8,54),actor:"Rina Patel",area:"Orders",action:"Allocated customer order",record:"SO-26132",detail:"Reserved available stock and generated pick work."},
+ {id:"AUD-308",at:stamp(8,31),actor:"Maya Chen",area:"Receiving",action:"Posted partial receipt",record:"PO-26041",detail:"Received 44 cases; 1 case moved to quality hold."},
+];
