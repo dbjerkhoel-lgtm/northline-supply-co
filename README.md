@@ -1,6 +1,6 @@
-# vinext-starter
+# NORTHLINE SUPPLY CO.
 
-A clean full-stack starter running on [vinext](https://github.com/cloudflare/vinext), with optional Cloudflare D1 and Drizzle support.
+A premium fictional wholesale website and browser-session warehouse operations platform for Hands in the Smoke Interactive Business Demonstration #4. Built with Vinext for Sites hosting.
 
 ## Prerequisites
 
