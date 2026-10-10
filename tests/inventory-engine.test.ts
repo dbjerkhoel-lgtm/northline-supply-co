@@ -15,6 +15,7 @@ import {
   dispatchTrailer,
   fullLicensePlateMove,
   loadTrailer,
+  moveTrailer,
   partialLicensePlateMove,
   receiveTrailer,
   reconcileInventory,
@@ -306,6 +307,12 @@ test("create LP requires unassigned bucket stock and generates a unique ID", () 
   assert.equal(result.ok, true, result.message); assert.ok(result.lpId); assert.equal(model.licensePlates.some((lp) => lp.id === result.lpId), false);
 });
 
+test("create LP rejects quantity above eligible unassigned stock without increasing inventory", () => {
+  const model = base(); const bucket = model.balances.find((row) => row.sku === "NL-PKG-007" && row.locationId === "A-BULK-01")!; const plated = model.licensePlates.filter((lp) => lp.sku === bucket.sku && lp.locationId === bucket.locationId && lp.status !== "Depleted").reduce((sum, lp) => sum + lp.currentQty, 0); const before = reconcileInventory(model).networkTotals[bucket.sku];
+  const result = createLicensePlate(model, { ...common("lp-over-eligible"), source: bucket.locationId, sku: bucket.sku, quantity: bucket.onHand - plated + 1, packaging: "Pack" });
+  assert.equal(result.ok, false); assert.match(result.message, /unassociated pieces/i); assert.equal(reconcileInventory(model).networkTotals[bucket.sku], before);
+});
+
 test("reconciliation proves conservation after a move, route pick/drop, and return sequence", () => {
   let model = base(); const before = reconcileInventory(model).networkTotals;
   model = bulkLicensePlateMove(model, { ...common("conserve-bulk"), lpIds: ["LP-A-260901"], destination: "B-STOR-01" }).model!;
@@ -317,6 +324,29 @@ test("reconciliation proves conservation after a move, route pick/drop, and retu
 test("inactive locations remain blocked in the unified movement engine", () => {
   const result = fullLicensePlateMove(base(), { ...common("inactive-destination"), lpId: "LP-A-260901", destination: "B-INACTIVE-01" });
   assert.equal(result.ok, false); assert.match(result.message, /inactive/i);
+});
+
+test("trailer relocation preserves manifest custody and records actor, route, and timestamp", () => {
+  const model = base(); const trailer = model.trailers.find((item) => item.id === "TR-4407")!; const lpSnapshot = trailer.lpIds.map((id) => structuredClone(model.licensePlates.find((lp) => lp.id === id)!)); const balances = structuredClone(model.balances); const at = "2026-10-09T18:45:00.000Z";
+  const result = moveTrailer(model, { ...common("trailer-move"), at, trailerId: trailer.id, destination: "A-RECV-01" });
+  assert.equal(result.ok, true, result.message);
+  const moved = result.model!.trailers.find((item) => item.id === trailer.id)!;
+  assert.equal(moved.yardLocationId, "A-RECV-01");
+  assert.deepEqual(moved.lpIds, trailer.lpIds);
+  assert.deepEqual(moved.receivedLpIds, trailer.receivedLpIds);
+  assert.deepEqual(moved.history[0], { at, actor: "QA Operator", action: "MOVE", source: "IN-TRANSIT:Warehouse A", destination: "A-RECV-01", status: "Loaded", note: "2 manifest LPs remained in trailer custody." });
+  assert.deepEqual(result.model!.balances, balances);
+  for (const before of lpSnapshot) assert.deepEqual(result.model!.licensePlates.find((lp) => lp.id === before.id), before);
+});
+
+test("trailer relocation rejects incompatible destinations, docked trailers, and unauthorized actors", () => {
+  const incompatible = moveTrailer(base(), { ...common("trailer-bad-location"), trailerId: "TR-4412", destination: "A-A01-R01-L01" });
+  assert.equal(incompatible.ok, false); assert.match(incompatible.message, /trailer-compatible/i);
+  const dockedModel = base(); const docked = dockedModel.trailers.find((item) => item.id === "TR-4412")!; docked.dockId = "A-DOCK-01"; docked.yardLocationId = "A-DOCK-01";
+  const occupied = moveTrailer(dockedModel, { ...common("trailer-docked"), trailerId: "TR-4412", destination: "B-DISP-01" });
+  assert.equal(occupied.ok, false); assert.match(occupied.message, /Dock Monitor/i);
+  const denied = moveTrailer(base(), { ...common("trailer-denied"), authorized: false, trailerId: "TR-4412", destination: "B-DISP-01" });
+  assert.equal(denied.ok, false); assert.match(denied.message, /cannot move trailers/i);
 });
 
 test("absolute physical count cannot undercut reserved, held, or picked commitments", () => {

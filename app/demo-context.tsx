@@ -11,7 +11,7 @@ import {
 import {
   adjustInventory, availableQuantity, bulkLicensePlateMove, createLicensePlate, dispatchTrailer as dispatchTrailerEngine,
   fullLicensePlateMove, loadTrailer as loadTrailerEngine, partialLicensePlateMove,
-  postBucketTransfer, receiveExternal, receiveTrailer as receiveTrailerEngine,
+  moveTrailer as moveTrailerEngine, postBucketTransfer, receiveExternal, receiveTrailer as receiveTrailerEngine,
   reconcileInventory, routeDrop as routeDropEngine, routePick as routePickEngine,
   routeReturn as routeReturnEngine, setLicensePlateHold, setPhysicalInventory, type EngineResult, type InventoryModel,
 } from "./inventory-engine";
@@ -19,7 +19,7 @@ import { salesUnitsToPieces } from "./quantity-model";
 
 type Guide = { kind: "move" | "fulfill"; active: boolean; step: number; complete: boolean };
 export type DemoState = InventoryModel & {
-  schemaVersion: 4; products: Product[]; locations: Location[]; balances: Balance[];
+  schemaVersion: 5; products: Product[]; locations: Location[]; balances: Balance[];
   movements: Movement[]; licensePlates: LicensePlate[]; trailers: Trailer[]; orders: Order[];
   purchaseOrders: PurchaseOrder[]; tasks: Task[]; exceptions: ExceptionItem[];
   counts: CycleCount[]; routes: MaterialRoute[]; replenishmentOrders: ReplenishmentOrder[]; docks: Dock[];
@@ -34,7 +34,7 @@ let runtimeCounter = 0;
 const id = (prefix: string) => `${prefix}-${Date.now().toString(36).toUpperCase()}-${++runtimeCounter}`;
 
 export const initialState: DemoState = {
-  schemaVersion: 4,
+  schemaVersion: 5,
   products: clone(products), locations: clone(locations), balances: clone(initialBalances),
   movements: clone(initialMovements), licensePlates: clone(initialLicensePlates),
   trailers: clone(initialTrailers), processedTokens: [], idCounter: 261000,
@@ -72,6 +72,7 @@ type ContextValue = {
   loadTrailer: (lpId: string, trailerId: string, token: string) => ActionResult;
   dispatchTrailer: (trailerId: string, token: string) => ActionResult;
   receiveTrailer: (trailerId: string, lpIds: string[], destination: string, token: string) => ActionResult;
+  moveTrailer: (trailerId: string, destination: string, token: string) => ActionResult;
   checkInTrailer: (trailerId: string, dockId: string) => ActionResult;
   releaseTrailer: (trailerId: string, nextDestination: string) => ActionResult;
   receivePO: (input: ReceiptInput) => ActionResult; completePutaway: (taskId: string, destination: string) => ActionResult;
@@ -94,7 +95,7 @@ type ContextValue = {
 };
 
 const Context = createContext<ContextValue | null>(null);
-const storageKey = "northline-supply-demo-v4";
+const storageKey = "northline-supply-demo-v5";
 
 export function DemoProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<DemoState>(() => clone(initialState));
@@ -104,7 +105,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     // Session hydration is intentionally client-only; every browser tab owns an isolated demo copy.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    try { const raw = sessionStorage.getItem(storageKey); if (raw) { const parsed = JSON.parse(raw); if (parsed.schemaVersion === 4) setState(parsed); } } catch {}
+    try { const raw = sessionStorage.getItem(storageKey); if (raw) { const parsed = JSON.parse(raw); if (parsed.schemaVersion === 5) setState(parsed); } } catch {}
     setReady(true);
   }, []);
   useEffect(() => { if (ready) try { sessionStorage.setItem(storageKey, JSON.stringify(state)); } catch {} }, [state, ready]);
@@ -207,12 +208,19 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   const loadTrailer = (lpId: string, trailerId: string, token: string) => commitEngine(loadTrailerEngine(state, { lpId, trailerId, token, actor: actor.name, reason: "Interwarehouse load", reference: trailerId, authorized: canHandleMaterial }), "Interwarehouse", "Loaded LP to trailer", trailerId, lpId);
   const dispatchTrailer = (trailerId: string, token: string) => commitEngine(dispatchTrailerEngine(state, { trailerId, token, actor: actor.name, reason: "Interwarehouse dispatch", reference: trailerId, authorized: allowed("Operations", "Dispatch") }), "Interwarehouse", "Dispatched trailer", trailerId, "LP custody changed to in transit; destination inventory unchanged");
   const receiveTrailer = (trailerId: string, lpIds: string[], destination: string, token: string) => commitEngine(receiveTrailerEngine(state, { trailerId, lpIds, destination, token, actor: actor.name, reason: "Partial trailer receipt", reference: trailerId, authorized: allowed("Receiving", "Edit") || allowed("Inventory", "Edit") }), "Interwarehouse", "Received selected trailer LPs", trailerId, `${lpIds.join(", ")} → ${destination}`);
+  const moveTrailer = (trailerId: string, destination: string, token: string): ActionResult => {
+    const trailer = state.trailers.find((item) => item.id === trailerId);
+    const source = trailer?.yardLocationId ?? "Unknown";
+    const result = moveTrailerEngine(state, { trailerId, destination, token, actor: actor.name, reason: "Warehouse Floor trailer relocation", reference: trailerId, authorized: canHandleMaterial });
+    return commitEngine(result, "Dock operations", "Moved trailer", trailerId, `${source} → ${destination} · manifest custody preserved · ${actor.name}`);
+  };
   const checkInTrailer = (trailerId: string, dockId: string): ActionResult => {
     if (!allowed("Receiving", "Edit") && !allowed("Inventory", "Edit")) return { ok: false, message: "This role cannot check in trailers." };
     const trailer = state.trailers.find((item) => item.id === trailerId); const dock = state.docks.find((item) => item.id === dockId);
     if (!trailer || !dock) return { ok: false, message: "Choose a valid trailer and dock." };
+    if (trailer.dockId) return { ok: false, message: `${trailer.label} is already checked into ${trailer.dockId}.` };
     if (dock.status !== "Available") return { ok: false, message: `${dock.label} is occupied.` };
-    mutate((draft) => { const target = draft.trailers.find((item) => item.id === trailerId)!; const bay = draft.docks.find((item) => item.id === dockId)!; target.status = "At dock"; target.dockId = dockId; target.arrivedAt = now(); target.checkedInBy = actor.name; bay.status = "Occupied"; bay.trailerId = trailerId; bay.lastChangedAt = now(); audit(draft, "Dock operations", "Checked trailer into dock", trailerId, `${dockId} · ${actor.name} · LP manifest remains trailer-attached`); }, `${trailer.label} checked into ${dock.label}.`);
+    mutate((draft) => { const target = draft.trailers.find((item) => item.id === trailerId)!; const bay = draft.docks.find((item) => item.id === dockId)!; const at = now(); const source = target.yardLocationId; target.status = "At dock"; target.dockId = dockId; target.yardLocationId = dockId; target.arrivedAt = at; target.checkedInBy = actor.name; target.history.unshift({ at, actor: actor.name, action: "CHECK_IN", source, destination: dockId, status: "At dock", note: `${target.lpIds.length - target.receivedLpIds.length} manifest LPs remained attached at check-in.` }); bay.status = "Occupied"; bay.trailerId = trailerId; bay.lastChangedAt = at; audit(draft, "Dock operations", "Checked trailer into dock", trailerId, `${dockId} · ${actor.name} · LP manifest remains trailer-attached`); }, `${trailer.label} checked into ${dock.label}.`);
     return { ok: true, message: "Trailer checked in. Manifest inventory remains on the trailer." };
   };
   const releaseTrailer = (trailerId: string, nextDestination: string): ActionResult => {
@@ -220,7 +228,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     const trailer = state.trailers.find((item) => item.id === trailerId); if (!trailer?.dockId) return { ok: false, message: "This trailer is not occupying a dock." };
     let next = clone(state); const loaded = next.licensePlates.some((lp) => trailer.lpIds.includes(lp.id) && lp.status === "Loaded");
     if (loaded) { const dispatched = dispatchTrailerEngine(next, { trailerId, token: `dock-release:${trailerId}:${next.movements.length}`, actor: actor.name, reason: "Dock release", reference: trailerId, authorized: true }); if (!dispatched.ok || !dispatched.model) return { ok: false, message: dispatched.message }; next = dispatched.model as DemoState; }
-    const target = next.trailers.find((item) => item.id === trailerId)!; const dock = next.docks.find((item) => item.id === target.dockId); if (dock) { dock.status = "Available"; delete dock.trailerId; dock.lastChangedAt = now(); } target.status = "In transit"; target.releasedAt = now(); target.releasedBy = actor.name; target.nextDestination = nextDestination; target.dockId = undefined; audit(next, "Dock operations", "Released trailer", trailerId, `Next destination: ${nextDestination}. Remaining manifest stayed attached.`); setState(next); notify(`${trailer.label} released; the dock is available.`);
+    const target = next.trailers.find((item) => item.id === trailerId)!; const sourceDock = target.dockId!; const dock = next.docks.find((item) => item.id === sourceDock); const at = now(); const dwellSeconds = target.arrivedAt ? Math.max(0, Math.round((new Date(at).getTime() - new Date(target.arrivedAt).getTime()) / 1000)) : 0; if (dock) { dock.status = "Available"; delete dock.trailerId; dock.lastChangedAt = at; } target.status = "In transit"; target.releasedAt = at; target.releasedBy = actor.name; target.nextDestination = nextDestination; target.yardLocationId = `IN-TRANSIT:${nextDestination}`; target.lastDwellSeconds = dwellSeconds; target.history.unshift({ at, actor: actor.name, action: "RELEASE", source: sourceDock, destination: nextDestination, status: "In transit", dwellSeconds, note: `${target.lpIds.length - target.receivedLpIds.length} remaining manifest LPs departed in trailer custody.` }); target.dockId = undefined; audit(next, "Dock operations", "Released trailer", trailerId, `${sourceDock} → ${nextDestination} · dwell ${dwellSeconds}s · remaining manifest stayed attached`); setState(next); notify(`${trailer.label} released; the dock is available.`);
     return { ok: true, message: "Trailer released." };
   };
 
@@ -381,7 +389,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   const guideEvent = (event: string) => mutate((draft) => { const guide = draft.guide; if (event === "done") { guide.complete = false; guide.active = false; guide.step = 0; return; } if (!guide.active) return; const sequence = guide.kind === "move" ? ["enter-floor", "open-move", "scan-lp", "scan-destination", "confirm", "open-admin", "find-movement", "review-balances"] : ["open-po", "receive", "discrepancy", "putaway", "open-order", "allocate", "pick", "pack", "dispatch", "tracking"]; if (sequence[guide.step] === event) { guide.step += 1; if (guide.step >= sequence.length) { guide.complete = true; guide.active = false; } } });
   const reset = () => { const next = clone(initialState); setState(next); try { sessionStorage.removeItem(storageKey); sessionStorage.setItem(storageKey, JSON.stringify(next)); } catch {} notify("Demo reset: LPs, buckets, routes, replenishment orders, trailers, permissions, exceptions, and audit restored."); };
 
-  return <Context.Provider value={{ state, actor, toast, clearToast: () => setToast(""), reset, allowed, balanceFor, available, reconciliation: reconcileInventory(state), addCart, removeCart, submitOrder, allocateOrder, moveStock, moveLicensePlate, bulkMoveLicensePlates, partialMoveLicensePlate, createLP, holdLP, adjustBucket, setPhysicalBucket, loadTrailer, dispatchTrailer, receiveTrailer, checkInTrailer, releaseTrailer, receivePO, completePutaway, pickLine, markPacked, dispatch, submitCount, approveCount, resolveException, createPO, createReplenishmentOrder, assignReplenishmentOrder, pickReplenishmentOrder, dropReplenishmentOrder, cancelReplenishmentOrder, authorizeReplenishmentOverride, updateException, setActor, updatePermissions, updateLocation, updateProduct, updateCMS, startGuide, guideEvent }}>{ready ? children : <div className="loading">Loading NORTHLINE records…</div>}</Context.Provider>;
+  return <Context.Provider value={{ state, actor, toast, clearToast: () => setToast(""), reset, allowed, balanceFor, available, reconciliation: reconcileInventory(state), addCart, removeCart, submitOrder, allocateOrder, moveStock, moveLicensePlate, bulkMoveLicensePlates, partialMoveLicensePlate, createLP, holdLP, adjustBucket, setPhysicalBucket, loadTrailer, dispatchTrailer, receiveTrailer, moveTrailer, checkInTrailer, releaseTrailer, receivePO, completePutaway, pickLine, markPacked, dispatch, submitCount, approveCount, resolveException, createPO, createReplenishmentOrder, assignReplenishmentOrder, pickReplenishmentOrder, dropReplenishmentOrder, cancelReplenishmentOrder, authorizeReplenishmentOverride, updateException, setActor, updatePermissions, updateLocation, updateProduct, updateCMS, startGuide, guideEvent }}>{ready ? children : <div className="loading">Loading NORTHLINE records…</div>}</Context.Provider>;
 }
 
 export function useDemo() { const context = useContext(Context); if (!context) throw new Error("useDemo requires DemoProvider"); return context; }

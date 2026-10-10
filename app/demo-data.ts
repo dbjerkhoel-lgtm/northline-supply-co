@@ -9,7 +9,8 @@ export type Movement={id:string;at:string;actor:string;sku:string;source:string;
 export type LicensePlateStatus="Available"|"Held"|"Loaded"|"In transit"|"Received"|"Depleted";
 export type LicensePlateEvent={transactionId:string;at:string;actor:string;action:MovementAction;source:string;destination:string;quantity:number;reason:string;reference:string};
 export type LicensePlate={id:string;sku:string;originalQty:number;currentQty:number;packaging:"Each"|"Box"|"Case"|"Pack"|"Pallet";locationId:string;status:LicensePlateStatus;physicalState:string;sourceShipment:string;originReference:string;parentLpId?:string;createdAt:string;history:LicensePlateEvent[]};
-export type Trailer={id:string;label:string;origin:"Warehouse A"|"Warehouse B";destination:"Warehouse A"|"Warehouse B";locationId:string;shipmentRef:string;status:"Available"|"Checked in"|"At dock"|"Unloading"|"Loaded"|"In transit"|"Part received"|"Received";lpIds:string[];dispatchedAt?:string;receivedLpIds:string[];dockId?:string;arrivedAt?:string;checkedInBy?:string;releasedAt?:string;releasedBy?:string;nextDestination?:string};
+export type TrailerHistoryEvent={at:string;actor:string;action:"CHECK_IN"|"MOVE"|"RELEASE";source:string;destination:string;status:string;dwellSeconds?:number;note:string};
+export type Trailer={id:string;label:string;origin:"Warehouse A"|"Warehouse B";destination:"Warehouse A"|"Warehouse B";locationId:string;yardLocationId:string;shipmentRef:string;status:"Available"|"Checked in"|"At dock"|"Unloading"|"Loaded"|"In transit"|"Part received"|"Received";lpIds:string[];dispatchedAt?:string;receivedLpIds:string[];dockId?:string;arrivedAt?:string;checkedInBy?:string;releasedAt?:string;releasedBy?:string;nextDestination?:string;lastDwellSeconds?:number;history:TrailerHistoryEvent[]};
 export type Dock={id:string;warehouse:"Warehouse A"|"Warehouse B";label:string;status:"Available"|"Occupied";trailerId?:string;lastChangedAt:string};
 export type OrderStatus="Quote requested"|"Accepted"|"Allocated"|"Picking"|"Picked"|"Packed"|"Ready for dispatch"|"Dispatched"|"Shortage";
 export type Order={id:string;customerId:string;customerName:string;email:string;createdAt:string;status:OrderStatus;lines:{sku:string;name:string;qty:number;unit:string;price:number;reserved:number;picked:number;salesQty?:number;salesUnit?:string}[];total:number;tracking:{at:string;label:string}[];packageId?:string;allocationPosted?:boolean};
@@ -83,8 +84,8 @@ export const initialLicensePlates:LicensePlate[]=[
 ];
 
 export const initialTrailers:Trailer[]=[
- {id:"TR-4407",label:"Trailer 4407",origin:"Warehouse B",destination:"Warehouse A",locationId:"TRL-4407",shipmentRef:"SH-260118",status:"In transit",lpIds:["LP-B-260412","LP-B-260413"],dispatchedAt:stamp(8,40),receivedLpIds:[]},
- {id:"TR-4412",label:"Trailer 4412",origin:"Warehouse A",destination:"Warehouse B",locationId:"TRL-4412",shipmentRef:"SH-260119",status:"Available",lpIds:[],receivedLpIds:[]},
+ {id:"TR-4407",label:"Trailer 4407",origin:"Warehouse B",destination:"Warehouse A",locationId:"TRL-4407",yardLocationId:"IN-TRANSIT:Warehouse A",shipmentRef:"SH-260118",status:"In transit",lpIds:["LP-B-260412","LP-B-260413"],dispatchedAt:stamp(8,40),receivedLpIds:[],history:[{at:stamp(8,40),actor:"Rina Patel",action:"MOVE",source:"B-DISP-01",destination:"IN-TRANSIT:Warehouse A",status:"In transit",note:"Dispatched with 2 LPs attached to the manifest."}]},
+ {id:"TR-4412",label:"Trailer 4412",origin:"Warehouse A",destination:"Warehouse B",locationId:"TRL-4412",yardLocationId:"A-DISP-01",shipmentRef:"SH-260119",status:"Available",lpIds:[],receivedLpIds:[],history:[]},
 ];
 
 export const initialDocks:Dock[]=[

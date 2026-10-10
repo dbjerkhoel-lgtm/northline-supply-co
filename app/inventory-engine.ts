@@ -525,6 +525,48 @@ export function loadTrailer(
   return { ...moved, model, message: `${input.lpId} loaded to ${target.label}.` };
 }
 
+export function moveTrailer(
+  current: InventoryModel,
+  input: CommonInput & { trailerId: string; destination: string },
+): EngineResult {
+  const permission = denied(input.authorized, "This role cannot move trailers.");
+  if (permission) return permission;
+  const duplicate = duplicateIssue(current, input.token);
+  if (duplicate) return { ok: false, message: duplicate };
+  const destination = current.locations.find((item) => item.id === input.destination);
+  if (!destination?.active) return { ok: false, message: "Choose an active trailer destination." };
+  if (!["Receiving", "Dispatch"].includes(destination.type)) {
+    return { ok: false, message: `${destination.id} is not a trailer-compatible receiving or dispatch location.` };
+  }
+  const model = clone(current);
+  const trailer = model.trailers.find((item) => item.id === input.trailerId);
+  if (!trailer) return { ok: false, message: "Trailer not found." };
+  if (trailer.dockId) {
+    return { ok: false, message: `${trailer.label} occupies ${trailer.dockId}. Release it in Dock Monitor before moving the trailer.` };
+  }
+  const source = trailer.yardLocationId;
+  if (source === input.destination) return { ok: false, message: `${trailer.label} is already at ${input.destination}.` };
+  const at = timestamp(input.at);
+  const remaining = trailer.lpIds.filter((id) => !trailer.receivedLpIds.includes(id)).length;
+  trailer.yardLocationId = input.destination;
+  trailer.status = remaining > 0 ? "Loaded" : "Available";
+  trailer.history.unshift({
+    at,
+    actor: input.actor,
+    action: "MOVE",
+    source,
+    destination: input.destination,
+    status: trailer.status,
+    note: `${remaining} manifest LP${remaining === 1 ? "" : "s"} remained in trailer custody.`,
+  });
+  model.processedTokens.push(input.token);
+  return {
+    ok: true,
+    message: `${trailer.label} moved from ${source} to ${input.destination}; ${remaining} manifest LP${remaining === 1 ? "" : "s"} stayed attached.`,
+    model,
+  };
+}
+
 export function dispatchTrailer(
   current: InventoryModel,
   input: CommonInput & { trailerId: string },
@@ -571,8 +613,19 @@ export function dispatchTrailer(
     });
   }
   model.processedTokens.push(input.token);
+  const source = trailer.yardLocationId;
   trailer.status = "In transit";
   trailer.dispatchedAt = at;
+  trailer.yardLocationId = `IN-TRANSIT:${trailer.destination}`;
+  trailer.history.unshift({
+    at,
+    actor: input.actor,
+    action: "MOVE",
+    source,
+    destination: trailer.yardLocationId,
+    status: trailer.status,
+    note: `${trailer.lpIds.length - trailer.receivedLpIds.length} manifest LPs dispatched with the trailer.`,
+  });
   return { ok: true, message: `${trailer.label} dispatched between warehouses.`, model, transactionId: lastTransaction };
 }
 
