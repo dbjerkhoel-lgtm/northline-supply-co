@@ -17,13 +17,22 @@ export type Order={id:string;customerId:string;customerName:string;email:string;
 export type PurchaseOrder={id:string;supplierId:string;status:"Open"|"Part received"|"Received"|"Draft";expectedAt:string;lines:{sku:string;expected:number;received:number;damaged:number}[];postedReceipts:string[];approved:boolean};
 export type Task={id:string;type:string;title:string;status:"Open"|"In progress"|"Complete"|"Exception";priority:"Low"|"Normal"|"High"|"Critical";assignee:string;due:string;related:string;sku?:string;source?:string;destination?:string;qty?:number;lpId?:string;completedAt?:string};
 export type ExceptionHistory={at:string;actor:string;action:string;note:string};
-export type ExceptionItem={id:string;type:string;severity:"Low"|"Medium"|"High"|"Critical";status:"Open"|"Investigating"|"Resolved";owner:string;sku?:string;location?:string;relatedRecord?:string;nextAction?:string;notes:string;resolution?:string;history?:ExceptionHistory[]};
+export type ExceptionItem={id:string;type:string;severity:"Low"|"Medium"|"High"|"Critical";status:"Open"|"Investigating"|"Escalated"|"Waiting on Supply"|"Resolved";owner:string;sku?:string;location?:string;relatedRecord?:string;nextAction?:string;notes:string;resolution?:string;resolvedAt?:string;createdAt?:string;history?:ExceptionHistory[]};
 export type Audit={id:string;at:string;actor:string;area:string;action:string;record:string;detail:string};
 export type TeamMember={id:string;name:string;role:"Owner"|"Warehouse Manager"|"Inventory Controller"|"Receiver"|"Picker/Packer"|"Viewer";status:"Active"|"Invited";permissions:Record<string,string[]>};
 export type CycleCount={id:string;locationId:string;sku:string;expected:number;counted?:number;variance?:number;status:"Open"|"Recount"|"Pending approval"|"Approved";assignee:string};
 export type MaterialRoute={id:string;name:string;warehouse:"Warehouse A"|"Warehouse B";status:"Active"|"Paused";custodyLocation:string;stops:string[]};
 export type ReplenishmentOrderStatus="Open"|"Assigned"|"Picking"|"In custody"|"Blocked"|"Completed"|"Cancelled";
 export type ReplenishmentOrder={id:string;kind:"Standard"|"Hot Call";status:ReplenishmentOrderStatus;sku:string;sourceLocation:string;destinationLocation:string;requestedQty:number;pickedQty:number;droppedQty:number;routeId:string;priority:"Normal"|"High"|"Critical";createdAt:string;dueAt:string;requestedBy:string;assignedTo:string;reason:string;pickedBy?:string;pickedAt?:string;droppedBy?:string;droppedAt?:string;authorizedOverride?:{by:string;at:string;reason:string};cancelledBy?:string;cancelledAt?:string;cancellationReason?:string;completedAt?:string};
+export type ConsumptionWindow={startHour:number;endHour:number;ratePcsPerHour:number};
+export type MaterialPlan={id:string;sku:string;warehouse:"Warehouse A"|"Warehouse B";locationId:string;windows:ConsumptionWindow[];updatedAt:string;updatedBy:string;note?:string};
+export type SupplierShipmentStatus="Planned"|"Scheduled"|"Preparing"|"Shipped"|"In transit"|"Arrived"|"Part received"|"Received"|"Delayed"|"Cancelled";
+export type SupplierShipmentEvent={at:string;actor:string;status:SupplierShipmentStatus;note:string;previousEta?:string;nextEta?:string};
+export type SupplierShipment={id:string;supplierId:string;origin:string;destination:"Warehouse A"|"Warehouse B";destinationLocation:string;status:SupplierShipmentStatus;scheduledAt:string;eta:string;arrivedAt?:string;receivedAt?:string;updatedAt:string;updatedBy:string;lines:{sku:string;quantity:number;receivedQty:number;lpIds:string[]}[];events:SupplierShipmentEvent[]};
+export type CostSettings={standardFreight:number;expeditedFreight:number;downtimePerHour:number;detentionPerHour:number;storagePerPalletDay:number;damagePercent:number;roTargetMinutes:number;liveUnloadTargetMinutes:number;updatedAt:string;updatedBy:string};
+export type CostEvent={id:string;category:"Standard freight"|"Expedited freight"|"Downtime"|"Damage"|"Detention"|"Write-off"|"Overflow"|"Other";record:string;description:string;amount:number;basis:"Actual recorded"|"Estimated exposure";at:string;actor:string};
+export type DowntimeEvent={id:string;area:string;startAt:string;endAt?:string;reason:string;sku?:string;roId?:string;shipmentId?:string;reportedBy:string;costBasis:"Actual recorded"|"Estimated exposure";costOverride?:number};
+export type ShiftPassdown={id:string;shift:string;createdAt:string;createdBy:string;status:"Draft"|"Reviewed";notes:string;followUpOwner:string;priority:"Normal"|"High"|"Critical";nextAction:string;attachmentName?:string;resolvedRecordIds:string[]};
 
 const categorySeeds:Record<Category,{code:string;unit:Product["unit"];supplier:string;storage:string;items:string[]}>= {
  "Safety & PPE":{code:"PPE",unit:"Case",supplier:"SUP-01",storage:"Dry, ambient",items:["Nitrile Work Gloves — M","Nitrile Work Gloves — L","ANSI Safety Glasses","High-Visibility Vest — M","High-Visibility Vest — L","Foam Earplug Dispenser","N95 Dust Mask Pack","Hard Hat — White","Hard Hat — Yellow","Cut-Resistant Gloves","Face Shield Assembly","First Aid Refill Kit"]},
@@ -176,7 +185,7 @@ export const initialCounts:CycleCount[]=[
 
 export const team:TeamMember[]=[
  {id:"TM-01",name:"Elena North",role:"Owner",status:"Active",permissions:{All:["View","Create","Edit","Approve","Dispatch","Manage access"]}},
- {id:"TM-02",name:"Rina Patel",role:"Warehouse Manager",status:"Active",permissions:{Inventory:["View","Edit","Adjust"],Operations:["View","Edit","Dispatch"],Purchasing:["View","Create","Approve"],Reports:["View"],Team:["View"]}},
+ {id:"TM-02",name:"Rina Patel",role:"Warehouse Manager",status:"Active",permissions:{Inventory:["View","Edit","Adjust"],Operations:["View","Edit","Dispatch"],Purchasing:["View","Create","Approve"],Reports:["View"],Financial:["View"],Team:["View"]}},
  {id:"TM-03",name:"Avery Moss",role:"Inventory Controller",status:"Active",permissions:{Inventory:["View","Edit","Adjust","Approve counts"],Operations:["View","Edit"],Reports:["View"],Purchasing:["View","Create"]}},
  {id:"TM-04",name:"Maya Chen",role:"Receiver",status:"Active",permissions:{Inventory:["View","Edit"],Receiving:["View","Edit"],Operations:["View"]}},
  {id:"TM-05",name:"Nia Cole",role:"Picker/Packer",status:"Active",permissions:{Inventory:["View"],Fulfillment:["View","Edit"],Operations:["View"]}},
@@ -193,4 +202,36 @@ export const initialAudit:Audit[]=[
  {id:"AUD-310",at:stamp(9,12),actor:"Nia Cole",area:"Fulfillment",action:"Confirmed pick quantity",record:"SO-26132",detail:"Picked 1 case from A-A01-R01-L01."},
  {id:"AUD-309",at:stamp(8,54),actor:"Rina Patel",area:"Orders",action:"Allocated customer order",record:"SO-26132",detail:"Reserved available stock and generated pick work."},
  {id:"AUD-308",at:stamp(8,31),actor:"Maya Chen",area:"Receiving",action:"Posted partial receipt",record:"PO-26041",detail:"Received 44 cases; 1 case moved to quality hold."},
+];
+
+export const initialMaterialPlans:MaterialPlan[]=[
+ {id:"PLAN-A-PKG-007",sku:"NL-PKG-007",warehouse:"Warehouse A",locationId:"A-PACK-01",windows:[{startHour:6,endHour:18,ratePcsPerHour:18}],updatedAt:stamp(8,45),updatedBy:"Rina Patel",note:"Packing lane weekday demand"},
+ {id:"PLAN-A-PPE-001",sku:"NL-PPE-001",warehouse:"Warehouse A",locationId:"A-A01-R01-L01",windows:[{startHour:6,endHour:14,ratePcsPerHour:24},{startHour:14,endHour:22,ratePcsPerHour:12}],updatedAt:stamp(8,40),updatedBy:"Rina Patel",note:"Two-shift glove consumption"},
+ {id:"PLAN-A-CON-001",sku:"NL-CON-001",warehouse:"Warehouse A",locationId:"A-C01-R01-L01",windows:[{startHour:7,endHour:17,ratePcsPerHour:6}],updatedAt:stamp(8,30),updatedBy:"Avery Moss"},
+ {id:"PLAN-B-PKG-004",sku:"NL-PKG-004",warehouse:"Warehouse B",locationId:"B-STOR-01",windows:[{startHour:8,endHour:16,ratePcsPerHour:9}],updatedAt:stamp(8,25),updatedBy:"Avery Moss"},
+ {id:"PLAN-A-FST-005",sku:"NL-FST-005",warehouse:"Warehouse A",locationId:"A-A02-R02-L01",windows:[],updatedAt:stamp(8,20),updatedBy:"Rina Patel",note:"Consumption rate awaiting production confirmation"},
+];
+
+export const initialSupplierShipments:SupplierShipment[]=[
+ {id:"SH-SUP-26051",supplierId:"SUP-03",origin:"Packline Materials · Reno, NV",destination:"Warehouse A",destinationLocation:"A-RECV-01",status:"In transit",scheduledAt:"2026-10-09T05:30:00.000Z",eta:"2026-10-09T13:15:00.000Z",updatedAt:"2026-10-09T08:50:00.000Z",updatedBy:"Maya Chen",lines:[{sku:"NL-PKG-007",quantity:144,receivedQty:0,lpIds:[]}],events:[{at:"2026-10-09T08:50:00.000Z",actor:"Maya Chen",status:"In transit",note:"Supplier confirmed departure; ETA is schedule-based, not GPS."}]},
+ {id:"SH-SUP-26050",supplierId:"SUP-06",origin:"Meridian Industrial · Stockton, CA",destination:"Warehouse A",destinationLocation:"A-RECV-01",status:"Delayed",scheduledAt:"2026-10-09T04:00:00.000Z",eta:"2026-10-09T18:30:00.000Z",updatedAt:"2026-10-09T08:20:00.000Z",updatedBy:"Rina Patel",lines:[{sku:"NL-CON-001",quantity:72,receivedQty:0,lpIds:[]}],events:[{at:"2026-10-09T08:20:00.000Z",actor:"Rina Patel",status:"Delayed",note:"Carrier appointment moved from 12:00 to 18:30.",previousEta:"2026-10-09T12:00:00.000Z",nextEta:"2026-10-09T18:30:00.000Z"}]},
+ {id:"SH-SUP-26049",supplierId:"SUP-01",origin:"Granite Ridge Safety · Sacramento, CA",destination:"Warehouse A",destinationLocation:"A-RECV-01",status:"Part received",scheduledAt:"2026-10-09T06:00:00.000Z",eta:"2026-10-09T08:00:00.000Z",arrivedAt:"2026-10-09T07:56:00.000Z",updatedAt:"2026-10-09T08:31:00.000Z",updatedBy:"Maya Chen",lines:[{sku:"NL-PPE-001",quantity:240,receivedQty:120,lpIds:[]}],events:[{at:"2026-10-09T08:31:00.000Z",actor:"Maya Chen",status:"Part received",note:"120 pcs posted through receiving; 120 pcs remain expected."}]},
+ {id:"SH-SUP-26048",supplierId:"SUP-02",origin:"TrueSpan Hardware · Fresno, CA",destination:"Warehouse B",destinationLocation:"B-RECV-01",status:"Scheduled",scheduledAt:"2026-10-10T06:00:00.000Z",eta:"2026-10-10T11:00:00.000Z",updatedAt:"2026-10-09T07:40:00.000Z",updatedBy:"Elena North",lines:[{sku:"NL-FST-005",quantity:180,receivedQty:0,lpIds:[]}],events:[{at:"2026-10-09T07:40:00.000Z",actor:"Elena North",status:"Scheduled",note:"Supplier appointment confirmed."}]},
+];
+
+export const initialCostSettings:CostSettings={standardFreight:425,expeditedFreight:1180,downtimePerHour:2850,detentionPerHour:95,storagePerPalletDay:18,damagePercent:35,roTargetMinutes:30,liveUnloadTargetMinutes:45,updatedAt:stamp(8,0),updatedBy:"Elena North"};
+export const initialCostEvents:CostEvent[]=[
+ {id:"COST-26031",category:"Expedited freight",record:"SH-SUP-26050",description:"Potential same-day recovery freight if delayed consumables miss coverage.",amount:1180,basis:"Estimated exposure",at:"2026-10-09T08:25:00.000Z",actor:"Rina Patel"},
+ {id:"COST-26030",category:"Damage",record:"PO-26041",description:"Recorded receiving damage at fictional material cost.",amount:164.40,basis:"Actual recorded",at:"2026-10-09T08:31:00.000Z",actor:"Maya Chen"},
+ {id:"COST-26029",category:"Detention",record:"TR-4407",description:"Potential dock detention beyond the live-unload target.",amount:95,basis:"Estimated exposure",at:"2026-10-09T08:40:00.000Z",actor:"Rina Patel"},
+];
+
+export const initialDowntimeEvents:DowntimeEvent[]=[
+ {id:"DOWN-26012",area:"Packing lane 1",startAt:"2026-10-08T14:10:00.000Z",endAt:"2026-10-08T14:42:00.000Z",reason:"Carton tape unavailable at point of use",sku:"NL-PKG-007",roId:"RO-26015",reportedBy:"Rina Patel",costBasis:"Actual recorded"},
+ {id:"DOWN-26013",area:"Cell C",startAt:"2026-10-09T08:55:00.000Z",reason:"Material exposure under investigation; event is estimated until production stop is confirmed",sku:"NL-CON-001",roId:"RO-26014",shipmentId:"SH-SUP-26050",reportedBy:"Rina Patel",costBasis:"Estimated exposure"},
+];
+
+export const initialShiftPassdowns:ShiftPassdown[]=[
+ {id:"PASS-26009-B",shift:"Day → Swing",createdAt:"2026-10-09T08:58:00.000Z",createdBy:"Rina Patel",status:"Draft",notes:"Watch delayed Meridian shipment and clear the blocked Cell C Hot Call before 10:00.",followUpOwner:"Avery Moss",priority:"Critical",nextAction:"Confirm destination compatibility, then update SH-SUP-26050 ETA.",resolvedRecordIds:[]},
+ {id:"PASS-26008-A",shift:"Swing → Day",createdAt:"2026-10-08T21:45:00.000Z",createdBy:"Avery Moss",status:"Reviewed",notes:"Cycle-count variance retained for first-shift recount.",followUpOwner:"Theo Grant",priority:"High",nextAction:"Recount A-A02-R02-L01 before replenishment release.",resolvedRecordIds:["RO-26015"]},
 ];

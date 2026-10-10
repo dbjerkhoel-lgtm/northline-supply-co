@@ -4,9 +4,11 @@ import { createContext, useCallback, useContext, useEffect, useState } from "rea
 import {
   initialAudit, initialBalances, initialCounts, initialDocks, initialExceptions, initialLicensePlates,
   initialMovements, initialOrders, initialPOs, initialReplenishmentOrders, initialRoutes, initialTasks, initialTrailers, locations,
+  initialCostEvents, initialCostSettings, initialDowntimeEvents, initialMaterialPlans, initialShiftPassdowns, initialSupplierShipments,
   products, team, type Audit, type Balance, type CycleCount, type Dock, type ExceptionItem,
   type LicensePlate, type Location, type Movement, type Order, type Product,
-  type MaterialRoute, type PurchaseOrder, type ReplenishmentOrder, type Task, type TeamMember, type Trailer,
+  type CostEvent, type CostSettings, type DowntimeEvent, type MaterialPlan, type MaterialRoute, type PurchaseOrder,
+  type ReplenishmentOrder, type ShiftPassdown, type SupplierShipment, type Task, type TeamMember, type Trailer,
 } from "./demo-data";
 import {
   adjustInventory, availableQuantity, bulkLicensePlateMove, createLicensePlate, dispatchTrailer as dispatchTrailerEngine,
@@ -19,11 +21,13 @@ import { salesUnitsToPieces } from "./quantity-model";
 
 type Guide = { kind: "move" | "fulfill"; active: boolean; step: number; complete: boolean };
 export type DemoState = InventoryModel & {
-  schemaVersion: 5; products: Product[]; locations: Location[]; balances: Balance[];
+  schemaVersion: 6; products: Product[]; locations: Location[]; balances: Balance[];
   movements: Movement[]; licensePlates: LicensePlate[]; trailers: Trailer[]; orders: Order[];
   purchaseOrders: PurchaseOrder[]; tasks: Task[]; exceptions: ExceptionItem[];
   counts: CycleCount[]; routes: MaterialRoute[]; replenishmentOrders: ReplenishmentOrder[]; docks: Dock[];
   team: TeamMember[]; actingMemberId: string; audit: Audit[];
+  materialPlans: MaterialPlan[]; supplierShipments: SupplierShipment[]; costSettings: CostSettings;
+  costEvents: CostEvent[]; downtimeEvents: DowntimeEvent[]; shiftPassdowns: ShiftPassdown[];
   cart: { sku: string; qty: number }[]; guide: Guide;
   cms: { announcement: string; heroTitle: string; heroBody: string; published: boolean; nav: Record<string, boolean>; seoTitle: string; seoDescription: string };
 };
@@ -34,7 +38,7 @@ let runtimeCounter = 0;
 const id = (prefix: string) => `${prefix}-${Date.now().toString(36).toUpperCase()}-${++runtimeCounter}`;
 
 export const initialState: DemoState = {
-  schemaVersion: 5,
+  schemaVersion: 6,
   products: clone(products), locations: clone(locations), balances: clone(initialBalances),
   movements: clone(initialMovements), licensePlates: clone(initialLicensePlates),
   trailers: clone(initialTrailers), processedTokens: [], idCounter: 261000,
@@ -42,6 +46,9 @@ export const initialState: DemoState = {
   exceptions: clone(initialExceptions), counts: clone(initialCounts), routes: clone(initialRoutes),
   replenishmentOrders: clone(initialReplenishmentOrders), docks: clone(initialDocks), team: clone(team),
   actingMemberId: "TM-01", audit: clone(initialAudit), cart: [],
+  materialPlans: clone(initialMaterialPlans), supplierShipments: clone(initialSupplierShipments),
+  costSettings: clone(initialCostSettings), costEvents: clone(initialCostEvents),
+  downtimeEvents: clone(initialDowntimeEvents), shiftPassdowns: clone(initialShiftPassdowns),
   guide: { kind: "move", active: false, step: 0, complete: false },
   cms: {
     announcement: "Regional wholesale fulfillment · Fictional interactive demonstration",
@@ -87,6 +94,13 @@ type ContextValue = {
   cancelReplenishmentOrder: (roId: string, reason: string) => ActionResult;
   authorizeReplenishmentOverride: (roId: string, reason: string) => ActionResult;
   updateException: (exceptionId: string, patch: { status?: ExceptionItem["status"]; owner?: string; note?: string }) => ActionResult;
+  updateShipmentEta: (shipmentId: string, eta: string, reason: string) => ActionResult;
+  receiveSupplierShipment: (shipmentId: string, sku: string, quantity: number) => ActionResult;
+  escalateMaterialRisk: (planId: string, note: string) => ActionResult;
+  recordDowntime: (input: { area: string; reason: string; sku?: string; roId?: string; actual: boolean }) => ActionResult;
+  recordCost: (input: { category: CostEvent["category"]; record: string; description: string; amount: number; basis: CostEvent["basis"] }) => ActionResult;
+  updateCostSettings: (patch: Partial<CostSettings>) => ActionResult;
+  savePassdown: (input: { shift: string; notes: string; owner: string; priority: ShiftPassdown["priority"]; nextAction: string; attachmentName?: string }) => ActionResult;
   setActor: (id: string) => void; updatePermissions: (memberId: string, area: string, enabled: boolean) => void;
   updateLocation: (action: "add" | "toggle", payload: { id: string; zone?: string }) => ActionResult;
   updateProduct: (sku: string, patch: Partial<Product>) => void;
@@ -95,7 +109,7 @@ type ContextValue = {
 };
 
 const Context = createContext<ContextValue | null>(null);
-const storageKey = "northline-supply-demo-v5";
+const storageKey = "northline-supply-demo-v6";
 
 export function DemoProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<DemoState>(() => clone(initialState));
@@ -105,7 +119,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     // Session hydration is intentionally client-only; every browser tab owns an isolated demo copy.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    try { const raw = sessionStorage.getItem(storageKey); if (raw) { const parsed = JSON.parse(raw); if (parsed.schemaVersion === 5) setState(parsed); } } catch {}
+    try { const raw = sessionStorage.getItem(storageKey); if (raw) { const parsed = JSON.parse(raw); if (parsed.schemaVersion === 6) setState(parsed); } } catch {}
     setReady(true);
   }, []);
   useEffect(() => { if (ready) try { sessionStorage.setItem(storageKey, JSON.stringify(state)); } catch {} }, [state, ready]);
@@ -371,6 +385,59 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     const exception = state.exceptions.find((item) => item.id === exceptionId); if (!exception) return { ok: false, message: "Exception not found." };
     mutate((draft) => { const target = draft.exceptions.find((item) => item.id === exceptionId)!; if (patch.status) target.status = patch.status; if (patch.owner) target.owner = patch.owner; if (patch.note?.trim()) { target.history = [...(target.history ?? []), { at: now(), actor: actor.name, action: patch.status ? `Status → ${patch.status}` : "Supervisor note", note: patch.note }]; if (patch.status === "Resolved") target.resolution = patch.note; } audit(draft, "Exceptions", "Updated operational exception", exceptionId, `${patch.status ?? target.status} · ${patch.owner ?? target.owner} · ${patch.note ?? "No note"}`); }, "Exception updated with audit history."); return { ok: true, message: "Exception updated." };
   };
+  const updateShipmentEta = (shipmentId: string, eta: string, reason: string): ActionResult => {
+    if (!allowed("Operations", "Edit")) return { ok: false, message: "Shipment ETA changes require supervisor operations access." };
+    const shipment = state.supplierShipments.find((item) => item.id === shipmentId);
+    if (!shipment || ["Received", "Cancelled"].includes(shipment.status)) return { ok: false, message: "That shipment can no longer be rescheduled." };
+    const parsed = new Date(eta); if (!eta || Number.isNaN(parsed.getTime())) return { ok: false, message: "Enter a valid estimated arrival." };
+    if (!reason.trim()) return { ok: false, message: "Document why the ETA changed." };
+    mutate((draft) => { const target = draft.supplierShipments.find((item) => item.id === shipmentId)!; const previous = target.eta; target.eta = parsed.toISOString(); target.status = new Date(target.eta) > new Date(previous) ? "Delayed" : target.status; target.updatedAt = now(); target.updatedBy = actor.name; target.events.unshift({ at: now(), actor: actor.name, status: target.status, note: reason, previousEta: previous, nextEta: target.eta }); audit(draft, "Supplier shipments", "Updated supplier ETA", shipmentId, `${previous} → ${target.eta} · ${reason}`); }, `${shipmentId} ETA updated; material risks recalculated.`);
+    return { ok: true, message: "ETA updated." };
+  };
+  const receiveSupplierShipment = (shipmentId: string, sku: string, quantity: number): ActionResult => {
+    if (!allowed("Receiving", "Edit") && !allowed("Inventory", "Edit")) return { ok: false, message: "This role cannot post supplier receipts." };
+    const shipment = state.supplierShipments.find((item) => item.id === shipmentId); const line = shipment?.lines.find((item) => item.sku === sku);
+    if (!shipment || !line) return { ok: false, message: "Shipment line not found." };
+    const remaining = line.quantity - line.receivedQty; if (quantity <= 0 || quantity > remaining) return { ok: false, message: `Receive between 1 and ${remaining} remaining pcs.` };
+    const token = `supplier-receipt:${shipmentId}:${sku}:${line.receivedQty + quantity}`;
+    const received = receiveExternal(state, { sku, destination: shipment.destinationLocation, quantity, actor: actor.name, reason: "Confirmed supplier shipment receipt", reference: shipmentId, token, authorized: true });
+    if (!received.ok || !received.model) return { ok: false, message: received.message };
+    const product = state.products.find((item) => item.sku === sku)!;
+    const plated = createLicensePlate(received.model, { source: shipment.destinationLocation, sku, quantity, packaging: product.unit, sourceShipment: shipmentId, actor: actor.name, reason: "Supplier inbound handling unit", reference: shipmentId, token: `${token}:lp`, authorized: true });
+    if (!plated.ok || !plated.model) return { ok: false, message: plated.message };
+    const draft = plated.model as DemoState; const target = draft.supplierShipments.find((item) => item.id === shipmentId)!; const targetLine = target.lines.find((item) => item.sku === sku)!;
+    targetLine.receivedQty += quantity; if (plated.lpId) targetLine.lpIds.push(plated.lpId); target.updatedAt = now(); target.updatedBy = actor.name;
+    const complete = target.lines.every((item) => item.receivedQty === item.quantity); target.status = complete ? "Received" : "Part received"; if (complete) target.receivedAt = now();
+    target.events.unshift({ at: now(), actor: actor.name, status: target.status, note: `${quantity} pcs ${sku} received into ${target.destinationLocation}; ${targetLine.quantity - targetLine.receivedQty} remain.` });
+    audit(draft, "Supplier shipments", complete ? "Completed supplier receipt" : "Posted partial supplier receipt", shipmentId, `${quantity} pcs ${sku} · LP ${plated.lpId} · authoritative receipt ${received.transactionId}`);
+    setState(draft); notify(`${quantity} pcs received; ${shipmentId} risk coverage recalculated.`); return { ok: true, message: "Supplier receipt posted.", movementId: received.transactionId, lpId: plated.lpId };
+  };
+  const escalateMaterialRisk = (planId: string, note: string): ActionResult => {
+    if (!allowed("Operations", "Edit")) return { ok: false, message: "Risk escalation requires lead or supervisor access." };
+    const plan = state.materialPlans.find((item) => item.id === planId); if (!plan) return { ok: false, message: "Material plan not found." };
+    mutate((draft) => { const existing = draft.exceptions.find((item) => item.relatedRecord === planId && item.status !== "Resolved"); if (existing) { existing.status = "Escalated"; existing.owner = actor.name; existing.nextAction = note; existing.history = [...(existing.history ?? []), { at: now(), actor: actor.name, action: "Material risk escalated", note }]; } else draft.exceptions.unshift({ id: id("EX"), type: "24-hour material risk", severity: "Critical", status: "Escalated", owner: actor.name, sku: plan.sku, location: plan.locationId, relatedRecord: planId, nextAction: note, notes: "Escalated from the time-phased Material Risk Tracker.", createdAt: now(), history: [{ at: now(), actor: actor.name, action: "Material risk escalated", note }] }); audit(draft, "Material risk", "Escalated material exposure", planId, `${plan.sku}@${plan.locationId} · ${note}`); }, "Material risk escalated into exception management.");
+    return { ok: true, message: "Risk escalated." };
+  };
+  const recordDowntime = (input: { area: string; reason: string; sku?: string; roId?: string; actual: boolean }): ActionResult => {
+    if (!allowed("Operations", "Edit")) return { ok: false, message: "Downtime reporting requires supervisor operations access." };
+    if (!input.area.trim() || !input.reason.trim()) return { ok: false, message: "Area and reason are required." };
+    mutate((draft) => { const ref = id("DOWN"); draft.downtimeEvents.unshift({ id: ref, area: input.area, startAt: now(), reason: input.reason, sku: input.sku, roId: input.roId, reportedBy: actor.name, costBasis: input.actual ? "Actual recorded" : "Estimated exposure" }); audit(draft, "Downtime", input.actual ? "Recorded downtime event" : "Recorded downtime exposure", ref, `${input.area} · ${input.reason}`); }, input.actual ? "Downtime event recorded." : "Estimated exposure recorded; it is not counted as actual downtime.");
+    return { ok: true, message: "Downtime record saved." };
+  };
+  const recordCost = (input: { category: CostEvent["category"]; record: string; description: string; amount: number; basis: CostEvent["basis"] }): ActionResult => {
+    if (!allowed("Financial", "Edit")) return { ok: false, message: "Financial edit permission is required." };
+    if (input.amount < 0 || !input.record.trim() || !input.description.trim()) return { ok: false, message: "Enter a record, description, and non-negative amount." };
+    mutate((draft) => { const ref = id("COST"); draft.costEvents.unshift({ ...input, id: ref, at: now(), actor: actor.name }); audit(draft, "Operational cost", "Recorded cost event", ref, `${input.basis} · ${input.category} · $${input.amount.toFixed(2)} · ${input.record}`); }, "Cost event recorded once with its basis clearly labeled."); return { ok: true, message: "Cost recorded." };
+  };
+  const updateCostSettings = (patch: Partial<CostSettings>): ActionResult => {
+    if (!allowed("Financial", "Edit")) return { ok: false, message: "Financial edit permission is required." };
+    mutate((draft) => { Object.assign(draft.costSettings, patch, { updatedAt: now(), updatedBy: actor.name }); audit(draft, "Operational cost", "Updated cost assumptions", "COST-SETTINGS", Object.keys(patch).join(", ")); }, "Cost assumptions saved with audit history."); return { ok: true, message: "Settings saved." };
+  };
+  const savePassdown = (input: { shift: string; notes: string; owner: string; priority: ShiftPassdown["priority"]; nextAction: string; attachmentName?: string }): ActionResult => {
+    if (!allowed("Operations", "Edit")) return { ok: false, message: "Shift pass-down requires lead or supervisor access." };
+    if (!input.notes.trim() || !input.nextAction.trim()) return { ok: false, message: "Add concise notes and a next action." };
+    mutate((draft) => { const ref = id("PASS"); draft.shiftPassdowns.unshift({ id: ref, shift: input.shift, createdAt: now(), createdBy: actor.name, status: "Draft", notes: input.notes, followUpOwner: input.owner, priority: input.priority, nextAction: input.nextAction, attachmentName: input.attachmentName, resolvedRecordIds: [] }); audit(draft, "Shift pass-down", "Saved shift pass-down", ref, `${input.shift} · ${input.owner} · ${input.priority}`); }, "Shift pass-down saved; unresolved records remain visible."); return { ok: true, message: "Pass-down saved." };
+  };
   const createPO = (sku: string, qty: number) => { if (!allowed("Purchasing", "Create")) return notify("This role cannot create purchase orders."); const product = state.products.find((item) => item.sku === sku); if (!product || qty <= 0) return notify("Choose a valid product and quantity."); mutate((draft) => { const ref = `PO-26${50 + draft.purchaseOrders.length}`; draft.purchaseOrders.unshift({ id: ref, supplierId: product.supplierId, status: "Draft", expectedAt: "2026-10-20", lines: [{ sku, expected: qty, received: 0, damaged: 0 }], postedReceipts: [], approved: false }); audit(draft, "Purchasing", "Created draft purchase order", ref, `${qty} pcs ${sku}; not sent or paid`); }, "Draft purchase order created. Nothing was sent to a supplier."); };
   const setActor = (memberId: string) => mutate((draft) => { draft.actingMemberId = memberId; }, `Previewing as ${state.team.find((item) => item.id === memberId)?.role}.`);
   const updatePermissions = (memberId: string, area: string, enabled: boolean) => { if (!allowed("All", "Manage access")) return notify("Only the Owner can change permissions."); const member = state.team.find((item) => item.id === memberId); if (!member || member.role === "Owner") return notify("The final Owner is protected from permission changes."); mutate((draft) => { const target = draft.team.find((item) => item.id === memberId)!; target.permissions[area] = enabled ? ["View", "Edit"] : []; audit(draft, "Team & Access", "Updated role permissions", target.name, `${area}: ${enabled ? "View + Edit" : "No access"}`); }, "Permissions saved and enforced on actions."); };
@@ -389,7 +456,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   const guideEvent = (event: string) => mutate((draft) => { const guide = draft.guide; if (event === "done") { guide.complete = false; guide.active = false; guide.step = 0; return; } if (!guide.active) return; const sequence = guide.kind === "move" ? ["enter-floor", "open-move", "scan-lp", "scan-destination", "confirm", "open-admin", "find-movement", "review-balances"] : ["open-po", "receive", "discrepancy", "putaway", "open-order", "allocate", "pick", "pack", "dispatch", "tracking"]; if (sequence[guide.step] === event) { guide.step += 1; if (guide.step >= sequence.length) { guide.complete = true; guide.active = false; } } });
   const reset = () => { const next = clone(initialState); setState(next); try { sessionStorage.removeItem(storageKey); sessionStorage.setItem(storageKey, JSON.stringify(next)); } catch {} notify("Demo reset: LPs, buckets, routes, replenishment orders, trailers, permissions, exceptions, and audit restored."); };
 
-  return <Context.Provider value={{ state, actor, toast, clearToast: () => setToast(""), reset, allowed, balanceFor, available, reconciliation: reconcileInventory(state), addCart, removeCart, submitOrder, allocateOrder, moveStock, moveLicensePlate, bulkMoveLicensePlates, partialMoveLicensePlate, createLP, holdLP, adjustBucket, setPhysicalBucket, loadTrailer, dispatchTrailer, receiveTrailer, moveTrailer, checkInTrailer, releaseTrailer, receivePO, completePutaway, pickLine, markPacked, dispatch, submitCount, approveCount, resolveException, createPO, createReplenishmentOrder, assignReplenishmentOrder, pickReplenishmentOrder, dropReplenishmentOrder, cancelReplenishmentOrder, authorizeReplenishmentOverride, updateException, setActor, updatePermissions, updateLocation, updateProduct, updateCMS, startGuide, guideEvent }}>{ready ? children : <div className="loading">Loading NORTHLINE records…</div>}</Context.Provider>;
+  return <Context.Provider value={{ state, actor, toast, clearToast: () => setToast(""), reset, allowed, balanceFor, available, reconciliation: reconcileInventory(state), addCart, removeCart, submitOrder, allocateOrder, moveStock, moveLicensePlate, bulkMoveLicensePlates, partialMoveLicensePlate, createLP, holdLP, adjustBucket, setPhysicalBucket, loadTrailer, dispatchTrailer, receiveTrailer, moveTrailer, checkInTrailer, releaseTrailer, receivePO, completePutaway, pickLine, markPacked, dispatch, submitCount, approveCount, resolveException, createPO, createReplenishmentOrder, assignReplenishmentOrder, pickReplenishmentOrder, dropReplenishmentOrder, cancelReplenishmentOrder, authorizeReplenishmentOverride, updateException, updateShipmentEta, receiveSupplierShipment, escalateMaterialRisk, recordDowntime, recordCost, updateCostSettings, savePassdown, setActor, updatePermissions, updateLocation, updateProduct, updateCMS, startGuide, guideEvent }}>{ready ? children : <div className="loading">Loading NORTHLINE records…</div>}</Context.Provider>;
 }
 
 export function useDemo() { const context = useContext(Context); if (!context) throw new Error("useDemo requires DemoProvider"); return context; }
