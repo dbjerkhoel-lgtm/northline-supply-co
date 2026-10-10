@@ -10,6 +10,7 @@ import {
 } from "../app/demo-data";
 import {
   adjustInventory,
+  bulkLicensePlateMove,
   createLicensePlate,
   dispatchTrailer,
   fullLicensePlateMove,
@@ -20,6 +21,7 @@ import {
   routeDrop,
   routePick,
   routeReturn,
+  setPhysicalInventory,
   setLicensePlateHold,
   type InventoryModel,
 } from "../app/inventory-engine";
@@ -78,7 +80,7 @@ test("partial move leaves parent quantity, creates child lineage, and reconciles
   assert.equal(result.ok, true, result.message);
   const parent = result.model!.licensePlates.find((lp) => lp.id === "LP-A-260902")!;
   const child = result.model!.licensePlates.find((lp) => lp.id === result.lpId)!;
-  assert.equal(parent.currentQty, 2);
+  assert.equal(parent.currentQty, parent.originalQty - 1);
   assert.equal(child.parentLpId, parent.id);
   assert.equal(child.currentQty, 1);
   assert.equal(reconcileInventory(result.model!).ok, true);
@@ -132,7 +134,7 @@ test("interwarehouse load, dispatch, and receipt never books destination early",
   assert.equal(model.licensePlates.find((lp) => lp.id === lpId)!.status, "In transit");
   const received = receiveTrailer(model, { ...common("receipt-1"), trailerId: "TR-4412", lpIds: [lpId], destination: "B-RECV-01" });
   assert.equal(received.ok, true, received.message);
-  assert.equal(received.model!.balances.find((row) => row.sku === sku && row.locationId === "B-RECV-01")!.onHand, destinationBefore + 8);
+  assert.equal(received.model!.balances.find((row) => row.sku === sku && row.locationId === "B-RECV-01")!.onHand, destinationBefore + received.model!.licensePlates.find((lp) => lp.id === lpId)!.currentQty);
   assert.equal(reconcileInventory(received.model!).ok, true);
 });
 
@@ -226,4 +228,99 @@ test("cancel return uses a posted route return and duplicate tokens remain prote
   assert.equal(duplicate.ok, false);
   assert.match(duplicate.message, /already processed/i);
   assert.equal(reconcileInventory(returned.model!).ok, true);
+});
+
+test("all authoritative seed quantities and movement units use pieces", () => {
+  assert.ok(initialBalances.every((row) => Number.isInteger(row.onHand) && Number.isInteger(row.reserved)));
+  assert.ok(initialMovements.every((movement) => movement.unit === "pcs"));
+  const gloves = products.find((product) => product.sku === "NL-PPE-001")!;
+  assert.equal(gloves.reorder % gloves.packaging.piecesPerBox, 0);
+});
+
+test("bulk move supports the single-LP fast path and preserves quantity", () => {
+  const model = base(); const before = reconcileInventory(model).networkTotals["NL-PKG-007"];
+  const result = bulkLicensePlateMove(model, { ...common("bulk-one"), lpIds: ["LP-A-260901"], destination: "B-STOR-01" });
+  assert.equal(result.ok, true, result.message);
+  assert.equal(result.model!.licensePlates.find((lp) => lp.id === "LP-A-260901")!.locationId, "B-STOR-01");
+  assert.equal(reconcileInventory(result.model!).networkTotals["NL-PKG-007"], before);
+});
+
+test("bulk move posts each same-SKU LP atomically with individual audit entries", () => {
+  const model = base(); const beforeCount = model.movements.length;
+  const result = bulkLicensePlateMove(model, { ...common("bulk-two"), lpIds: ["LP-A-260901", "LP-A-260902"], destination: "B-STOR-01" });
+  assert.equal(result.ok, true, result.message);
+  assert.equal(result.model!.movements.length, beforeCount + 2);
+  assert.deepEqual(result.model!.movements.slice(0, 2).map((movement) => movement.lpId).sort(), ["LP-A-260901", "LP-A-260902"]);
+  assert.equal(reconcileInventory(result.model!).ok, true);
+});
+
+test("mixed-SKU bulk move is rejected without discarding or mutating selections", () => {
+  const model = base(); const before = structuredClone(model);
+  const result = bulkLicensePlateMove(model, { ...common("bulk-mixed"), lpIds: ["LP-A-260901", "LP-A-260903"], destination: "B-STOR-01" });
+  assert.equal(result.ok, false); assert.match(result.message, /one part number/i);
+  assert.deepEqual(model, before);
+});
+
+test("bulk move validates the whole batch before returning any posted state", () => {
+  const model = base(); const result = bulkLicensePlateMove(model, { ...common("bulk-invalid"), lpIds: ["LP-A-260901", "LP-A-260902"], destination: "B-INACTIVE-01" });
+  assert.equal(result.ok, false); assert.equal(result.model, undefined);
+  assert.equal(model.licensePlates.find((lp) => lp.id === "LP-A-260901")!.locationId, initialLicensePlates.find((lp) => lp.id === "LP-A-260901")!.locationId);
+});
+
+test("physical quantity adjustment accepts zero for an uncommitted bucket", () => {
+  const model = base(); const bucket = model.balances.find((row) => row.onHand > 0 && row.reserved === 0 && row.held === 0 && row.picked === 0 && !model.licensePlates.some((lp) => lp.sku === row.sku && lp.locationId === row.locationId))!;
+  const result = setPhysicalInventory(model, { ...common("physical-zero"), sku: bucket.sku, locationId: bucket.locationId, actualQuantity: 0 });
+  assert.equal(result.ok, true, result.message);
+  assert.equal(result.model!.balances.find((row) => row.sku === bucket.sku && row.locationId === bucket.locationId)!.onHand, 0);
+  assert.equal(result.model!.movements[0].unit, "pcs");
+});
+
+test("physical adjustment permission denial does not mutate stock", () => {
+  const model = base(); const bucket = model.balances.find((row) => row.onHand > 5 && row.reserved === 0 && row.held === 0)!; const before = bucket.onHand;
+  const result = setPhysicalInventory(model, { ...common("physical-denied"), authorized: false, sku: bucket.sku, locationId: bucket.locationId, actualQuantity: before - 1 });
+  assert.equal(result.ok, false); assert.equal(bucket.onHand, before);
+});
+
+test("piece-based route custody supports multiple independent picks", () => {
+  let model = base();
+  const first = routePick(model, { ...common("route-multi-a"), reference: "RO-A", sku: "NL-PPE-001", source: "A-BULK-01", custodyLocation: "A-CUST-01", quantity: 12 }); assert.equal(first.ok, true); model = first.model!;
+  const second = routePick(model, { ...common("route-multi-b"), reference: "RO-B", sku: "NL-PPE-001", source: "A-BULK-01", custodyLocation: "A-CUST-01", quantity: 18 }); assert.equal(second.ok, true);
+  const custody = second.model!.balances.find((row) => row.sku === "NL-PPE-001" && row.locationId === "A-CUST-01")!;
+  assert.equal(custody.picked, 30); assert.equal(custody.onHand, 30);
+});
+
+test("duplicate route pick is prevented by its transaction token", () => {
+  const model = base(); const first = routePick(model, { ...common("route-duplicate"), reference: "RO-DUP", sku: "NL-PPE-001", source: "A-BULK-01", custodyLocation: "A-CUST-01", quantity: 10 });
+  const duplicate = routePick(first.model!, { ...common("route-duplicate"), reference: "RO-DUP", sku: "NL-PPE-001", source: "A-BULK-01", custodyLocation: "A-CUST-01", quantity: 10 });
+  assert.equal(duplicate.ok, false); assert.match(duplicate.message, /already processed/i);
+});
+
+test("route handoff allows a different actor to drop previously picked custody", () => {
+  const picked = routePick(base(), { ...common("handoff-pick"), actor: "Associate A", reference: "RO-HANDOFF", sku: "NL-PPE-001", source: "A-BULK-01", custodyLocation: "A-CUST-01", quantity: 10 });
+  const dropped = routeDrop(picked.model!, { ...common("handoff-drop"), actor: "Associate B", reference: "RO-HANDOFF", sku: "NL-PPE-001", custodyLocation: "A-CUST-01", destination: "A-A01-R01-L01", quantity: 10 });
+  assert.equal(dropped.ok, true, dropped.message); assert.equal(dropped.model!.movements[0].actor, "Associate B"); assert.equal(dropped.model!.movements[1].actor, "Associate A");
+});
+
+test("create LP requires unassigned bucket stock and generates a unique ID", () => {
+  const model = base(); const result = createLicensePlate(model, { ...common("unique-lp"), source: "A-BULK-01", sku: "NL-PKG-007", quantity: 1, packaging: "Pack" });
+  assert.equal(result.ok, true, result.message); assert.ok(result.lpId); assert.equal(model.licensePlates.some((lp) => lp.id === result.lpId), false);
+});
+
+test("reconciliation proves conservation after a move, route pick/drop, and return sequence", () => {
+  let model = base(); const before = reconcileInventory(model).networkTotals;
+  model = bulkLicensePlateMove(model, { ...common("conserve-bulk"), lpIds: ["LP-A-260901"], destination: "B-STOR-01" }).model!;
+  model = routePick(model, { ...common("conserve-pick"), reference: "RO-C", sku: "NL-PPE-001", source: "A-BULK-01", custodyLocation: "A-CUST-01", quantity: 10 }).model!;
+  model = routeReturn(model, { ...common("conserve-return"), reference: "RO-C", sku: "NL-PPE-001", custodyLocation: "A-CUST-01", destination: "A-BULK-01", quantity: 10 }).model!;
+  const after = reconcileInventory(model); assert.equal(after.ok, true); assert.deepEqual(after.networkTotals, before);
+});
+
+test("inactive locations remain blocked in the unified movement engine", () => {
+  const result = fullLicensePlateMove(base(), { ...common("inactive-destination"), lpId: "LP-A-260901", destination: "B-INACTIVE-01" });
+  assert.equal(result.ok, false); assert.match(result.message, /inactive/i);
+});
+
+test("absolute physical count cannot undercut reserved, held, or picked commitments", () => {
+  const model = base(); const bucket = model.balances.find((row) => row.reserved + row.held + row.picked > 0)!;
+  const result = setPhysicalInventory(model, { ...common("physical-commitment"), sku: bucket.sku, locationId: bucket.locationId, actualQuantity: 0 });
+  assert.equal(result.ok, false); assert.match(result.message, /committed stock/i);
 });

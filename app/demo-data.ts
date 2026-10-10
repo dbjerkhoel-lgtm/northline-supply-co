@@ -4,14 +4,15 @@ export type Product={id:string;sku:string;name:string;category:Category;descript
 export type Location={id:string;warehouse:"Warehouse A"|"Warehouse B";zone:string;label:string;active:boolean;type:string;purpose:"Dedicated"|"General";assignedSku?:string;packaging?:"Each"|"Box"|"Case"|"Pack"|"Pallet";floorPositions:number;stackHeight:number;palletCapacity:number;operationalMin:number;maxQuantity:number;replenishment:string;route:string;locationKind:"Storage"|"Work"|"Trailer"};
 export type InventoryBucket={sku:string;locationId:string;onHand:number;reserved:number;held:number;picked:number;inTransit:number;lastMovement:string};
 export type Balance=InventoryBucket;
-export type MovementAction="RECEIPT"|"PUTAWAY"|"FULL_LP_MOVE"|"PARTIAL_LP_MOVE"|"LP_CREATED"|"TRANSFER"|"PICK"|"ADJUSTMENT"|"RETURN"|"HOLD"|"RELEASE"|"CYCLE_COUNT"|"TRAILER_LOAD"|"TRAILER_DISPATCH"|"TRAILER_RECEIPT"|"ROUTE_PICK"|"ROUTE_DROP"|"ROUTE_RETURN"|"AUTHORIZED_OVERRIDE";
+export type MovementAction="RECEIPT"|"PUTAWAY"|"FULL_LP_MOVE"|"PARTIAL_LP_MOVE"|"LP_CREATED"|"TRANSFER"|"PICK"|"ADJUSTMENT"|"RETURN"|"HOLD"|"RELEASE"|"CYCLE_COUNT"|"TRAILER_LOAD"|"TRAILER_DISPATCH"|"TRAILER_RECEIPT"|"TRAILER_CHECK_IN"|"TRAILER_RELEASE"|"ROUTE_PICK"|"ROUTE_DROP"|"ROUTE_RETURN"|"AUTHORIZED_OVERRIDE";
 export type Movement={id:string;at:string;actor:string;sku:string;source:string;destination:string;quantity:number;unit:string;reason:string;reference:string;beforeSource:number;afterSource:number;beforeDestination:number;afterDestination:number;action:MovementAction;lpId?:string;token?:string;relatedRecord?:string};
 export type LicensePlateStatus="Available"|"Held"|"Loaded"|"In transit"|"Received"|"Depleted";
 export type LicensePlateEvent={transactionId:string;at:string;actor:string;action:MovementAction;source:string;destination:string;quantity:number;reason:string;reference:string};
 export type LicensePlate={id:string;sku:string;originalQty:number;currentQty:number;packaging:"Each"|"Box"|"Case"|"Pack"|"Pallet";locationId:string;status:LicensePlateStatus;physicalState:string;sourceShipment:string;originReference:string;parentLpId?:string;createdAt:string;history:LicensePlateEvent[]};
-export type Trailer={id:string;label:string;origin:"Warehouse A"|"Warehouse B";destination:"Warehouse A"|"Warehouse B";locationId:string;shipmentRef:string;status:"At dock"|"Loaded"|"In transit"|"Part received"|"Received";lpIds:string[];dispatchedAt?:string;receivedLpIds:string[]};
+export type Trailer={id:string;label:string;origin:"Warehouse A"|"Warehouse B";destination:"Warehouse A"|"Warehouse B";locationId:string;shipmentRef:string;status:"Available"|"Checked in"|"At dock"|"Unloading"|"Loaded"|"In transit"|"Part received"|"Received";lpIds:string[];dispatchedAt?:string;receivedLpIds:string[];dockId?:string;arrivedAt?:string;checkedInBy?:string;releasedAt?:string;releasedBy?:string;nextDestination?:string};
+export type Dock={id:string;warehouse:"Warehouse A"|"Warehouse B";label:string;status:"Available"|"Occupied";trailerId?:string;lastChangedAt:string};
 export type OrderStatus="Quote requested"|"Accepted"|"Allocated"|"Picking"|"Picked"|"Packed"|"Ready for dispatch"|"Dispatched"|"Shortage";
-export type Order={id:string;customerId:string;customerName:string;email:string;createdAt:string;status:OrderStatus;lines:{sku:string;name:string;qty:number;unit:string;price:number;reserved:number;picked:number}[];total:number;tracking:{at:string;label:string}[];packageId?:string;allocationPosted?:boolean};
+export type Order={id:string;customerId:string;customerName:string;email:string;createdAt:string;status:OrderStatus;lines:{sku:string;name:string;qty:number;unit:string;price:number;reserved:number;picked:number;salesQty?:number;salesUnit?:string}[];total:number;tracking:{at:string;label:string}[];packageId?:string;allocationPosted?:boolean};
 export type PurchaseOrder={id:string;supplierId:string;status:"Open"|"Part received"|"Received"|"Draft";expectedAt:string;lines:{sku:string;expected:number;received:number;damaged:number}[];postedReceipts:string[];approved:boolean};
 export type Task={id:string;type:string;title:string;status:"Open"|"In progress"|"Complete"|"Exception";priority:"Low"|"Normal"|"High"|"Critical";assignee:string;due:string;related:string;sku?:string;source?:string;destination?:string;qty?:number;lpId?:string;completedAt?:string};
 export type ExceptionHistory={at:string;actor:string;action:string;note:string};
@@ -21,7 +22,7 @@ export type TeamMember={id:string;name:string;role:"Owner"|"Warehouse Manager"|"
 export type CycleCount={id:string;locationId:string;sku:string;expected:number;counted?:number;variance?:number;status:"Open"|"Recount"|"Pending approval"|"Approved";assignee:string};
 export type MaterialRoute={id:string;name:string;warehouse:"Warehouse A"|"Warehouse B";status:"Active"|"Paused";custodyLocation:string;stops:string[]};
 export type ReplenishmentOrderStatus="Open"|"Assigned"|"Picking"|"In custody"|"Blocked"|"Completed"|"Cancelled";
-export type ReplenishmentOrder={id:string;kind:"Standard"|"Hot Call";status:ReplenishmentOrderStatus;sku:string;sourceLocation:string;destinationLocation:string;requestedQty:number;pickedQty:number;droppedQty:number;routeId:string;priority:"Normal"|"High"|"Critical";createdAt:string;dueAt:string;requestedBy:string;assignedTo:string;reason:string;authorizedOverride?:{by:string;at:string;reason:string};cancelledBy?:string;cancelledAt?:string;cancellationReason?:string;completedAt?:string};
+export type ReplenishmentOrder={id:string;kind:"Standard"|"Hot Call";status:ReplenishmentOrderStatus;sku:string;sourceLocation:string;destinationLocation:string;requestedQty:number;pickedQty:number;droppedQty:number;routeId:string;priority:"Normal"|"High"|"Critical";createdAt:string;dueAt:string;requestedBy:string;assignedTo:string;reason:string;pickedBy?:string;pickedAt?:string;droppedBy?:string;droppedAt?:string;authorizedOverride?:{by:string;at:string;reason:string};cancelledBy?:string;cancelledAt?:string;cancellationReason?:string;completedAt?:string};
 
 const categorySeeds:Record<Category,{code:string;unit:Product["unit"];supplier:string;storage:string;items:string[]}>= {
  "Safety & PPE":{code:"PPE",unit:"Case",supplier:"SUP-01",storage:"Dry, ambient",items:["Nitrile Work Gloves — M","Nitrile Work Gloves — L","ANSI Safety Glasses","High-Visibility Vest — M","High-Visibility Vest — L","Foam Earplug Dispenser","N95 Dust Mask Pack","Hard Hat — White","Hard Hat — Yellow","Cut-Resistant Gloves","Face Shield Assembly","First Aid Refill Kit"]},
@@ -43,7 +44,12 @@ export const products:Product[]=Object.entries(categorySeeds).flatMap(([category
  packaging:{piecesPerBox:seed.unit==="Each"?1:12+(i%4)*6,boxesPerPallet:24+(i%3)*12,piecesPerPallet:(seed.unit==="Each"?1:12+(i%4)*6)*(24+(i%3)*12)}
 })));
 
-const loc=(id:string,warehouse:Location["warehouse"],zone:string,label:string,type:string,active=true,purpose:Location["purpose"]="Dedicated",assignedSku?:string):Location=>({id,warehouse,zone,label,type,active,purpose,assignedSku,packaging:purpose==="Dedicated"?products.find(p=>p.sku===assignedSku)?.unit:undefined,floorPositions:type==="Bulk"?6:type==="Trailer"?12:2,stackHeight:type==="Bulk"?3:type==="Trailer"?1:2,palletCapacity:type==="Bulk"?18:type==="Trailer"?12:4,operationalMin:purpose==="Dedicated"?12:0,maxQuantity:type==="Bulk"?864:type==="Trailer"?576:type==="Pick face"?48:192,replenishment:purpose==="Dedicated"?"Min/max from reserve":"By task or route",route:warehouse==="Warehouse A"?"A-PRIMARY":"B-SATELLITE",locationKind:type==="Trailer"?"Trailer":["Receiving","Hold","Staging","Packing","Dispatch","Route custody"].includes(type)?"Work":"Storage"});
+const piecesPerUnit=(product:Product)=>product.unit==="Each"?1:product.unit==="Pallet"?product.packaging.piecesPerPallet:product.packaging.piecesPerBox;
+const toPieces=(sku:string,units:number)=>units*piecesPerUnit(products.find(product=>product.sku===sku)!);
+
+for(const product of products) product.reorder=toPieces(product.sku,product.reorder);
+
+const loc=(id:string,warehouse:Location["warehouse"],zone:string,label:string,type:string,active=true,purpose:Location["purpose"]="Dedicated",assignedSku?:string):Location=>{const product=products.find(p=>p.sku===assignedSku);const factor=product?piecesPerUnit(product):1;return {id,warehouse,zone,label,type,active,purpose,assignedSku,packaging:purpose==="Dedicated"?product?.unit:undefined,floorPositions:type==="Bulk"?6:type==="Trailer"?12:2,stackHeight:type==="Bulk"?3:type==="Trailer"?1:2,palletCapacity:type==="Bulk"?18:type==="Trailer"?12:4,operationalMin:purpose==="Dedicated"?12*factor:0,maxQuantity:purpose==="Dedicated"?(type==="Bulk"?864:type==="Pick face"?48:192)*factor:type==="Bulk"?24000:type==="Trailer"?16000:12000,replenishment:purpose==="Dedicated"?"Min/max from reserve":"By task or route",route:warehouse==="Warehouse A"?"A-PRIMARY":"B-SATELLITE",locationKind:type==="Trailer"?"Trailer":["Receiving","Hold","Staging","Packing","Dispatch","Route custody"].includes(type)?"Work":"Storage"};};
 export const locations:Location[]=[
  loc("A-RECV-01","Warehouse A","Receiving Dock","Receiving lane 1","Receiving",true,"General"),loc("A-HOLD-01","Warehouse A","Quality Hold","Quality hold cage","Hold",true,"General"),
  ...["A","B","C"].flatMap((a,ai)=>[1,2,3].flatMap(r=>[1,2].map(l=>loc(`A-${a}${String(r).padStart(2,"0")}-R${String(r).padStart(2,"0")}-L0${l}`,"Warehouse A",`Aisle ${a}`,`Aisle ${a} · Bay ${r} · Level ${l}`,ai===2?"Reserve":"Pick face",true,"Dedicated",products[(ai*6+(r-1)*2+l-1)%products.length].sku)))),
@@ -58,13 +64,13 @@ export const customers=["Caldera Mechanical","Oak & Wire Fabrication","Crestline
 
 const stamp=(h:number,m=0)=>`2026-10-09T${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}:00.000Z`;
 export const initialBalances:Balance[]=products.flatMap((p,i)=>{
- const primary=i<18?locations[2+i].id:i%2===0?"A-BULK-01":"B-STOR-0"+((i%3)+1);const qty=8+(i*7)%64;const rows=[{sku:p.sku,locationId:primary,onHand:qty,reserved:i%5===0?Math.min(4,qty):0,held:i%17===0?2:0,picked:0,inTransit:0,lastMovement:stamp(7+(i%9),i%60)}];
- if(i%6===0)rows.push({sku:p.sku,locationId:"B-STOR-0"+((i%3)+1),onHand:18+(i%22),reserved:0,held:0,picked:0,inTransit:0,lastMovement:stamp(6+(i%8),15)});return rows;
+ const primary=i<18?locations[2+i].id:i%2===0?"A-BULK-01":"B-STOR-0"+((i%3)+1);const qty=toPieces(p.sku,8+(i*7)%64);const rows=[{sku:p.sku,locationId:primary,onHand:qty,reserved:i%5===0?Math.min(toPieces(p.sku,4),qty):0,held:i%17===0?toPieces(p.sku,2):0,picked:0,inTransit:0,lastMovement:stamp(7+(i%9),i%60)}];
+ if(i%6===0)rows.push({sku:p.sku,locationId:"B-STOR-0"+((i%3)+1),onHand:toPieces(p.sku,18+(i%22)),reserved:0,held:0,picked:0,inTransit:0,lastMovement:stamp(6+(i%8),15)});return rows;
 });
 
-export const initialMovements:Movement[]=products.slice(0,24).map((p,i)=>({id:`MV-26${String(780-i).padStart(4,"0")}`,at:stamp(7+(i%10),i*2),actor:i%3===0?"Maya Chen":"Jorge Ruiz",sku:p.sku,source:i%4===0?"A-RECV-01":"A-B01-R01-L01",destination:i%4===0?initialBalances.find(b=>b.sku===p.sku)!.locationId:"A-PICK-01",quantity:2+(i%8),unit:p.unit,reason:i%4===0?"Putaway":"Pick",reference:i%4===0?`PO-260${31+i%3}`:`SO-26${120+i}`,beforeSource:30,afterSource:25,beforeDestination:12,afterDestination:17,action:i%4===0?"PUTAWAY":"PICK",relatedRecord:i%4===0?`PO-260${31+i%3}`:`SO-26${120+i}`}));
+export const initialMovements:Movement[]=products.slice(0,24).map((p,i)=>({id:`MV-26${String(780-i).padStart(4,"0")}`,at:stamp(7+(i%10),i*2),actor:i%3===0?"Maya Chen":"Jorge Ruiz",sku:p.sku,source:i%4===0?"A-RECV-01":"A-B01-R01-L01",destination:i%4===0?initialBalances.find(b=>b.sku===p.sku)!.locationId:"A-PICK-01",quantity:toPieces(p.sku,2+(i%8)),unit:"pcs",reason:i%4===0?"Putaway":"Pick",reference:i%4===0?`PO-260${31+i%3}`:`SO-26${120+i}`,beforeSource:toPieces(p.sku,30),afterSource:toPieces(p.sku,25),beforeDestination:toPieces(p.sku,12),afterDestination:toPieces(p.sku,17),action:i%4===0?"PUTAWAY":"PICK",relatedRecord:i%4===0?`PO-260${31+i%3}`:`SO-26${120+i}`}));
 
-const lpSeed=(id:string,sku:string,qty:number,locationId:string,sourceShipment:string,status:LicensePlateStatus="Available"):LicensePlate=>({id,sku,originalQty:qty,currentQty:qty,packaging:products.find(p=>p.sku===sku)?.unit??"Case",locationId,status,physicalState:status==="In transit"?"On trailer":"Stored",sourceShipment,originReference:sourceShipment,createdAt:stamp(6,30),history:[]});
+const lpSeed=(id:string,sku:string,qty:number,locationId:string,sourceShipment:string,status:LicensePlateStatus="Available"):LicensePlate=>({id,sku,originalQty:toPieces(sku,qty),currentQty:toPieces(sku,qty),packaging:products.find(p=>p.sku===sku)?.unit??"Case",locationId,status,physicalState:status==="In transit"?"On trailer":"Stored",sourceShipment,originReference:sourceShipment,createdAt:stamp(6,30),history:[]});
 const pkgBucket=initialBalances.find(b=>b.sku==="NL-PKG-007")!;
 export const initialLicensePlates:LicensePlate[]=[
  lpSeed("LP-A-260901","NL-PKG-007",4,pkgBucket.locationId,"PO-26037"),
@@ -78,13 +84,20 @@ export const initialLicensePlates:LicensePlate[]=[
 
 export const initialTrailers:Trailer[]=[
  {id:"TR-4407",label:"Trailer 4407",origin:"Warehouse B",destination:"Warehouse A",locationId:"TRL-4407",shipmentRef:"SH-260118",status:"In transit",lpIds:["LP-B-260412","LP-B-260413"],dispatchedAt:stamp(8,40),receivedLpIds:[]},
- {id:"TR-4412",label:"Trailer 4412",origin:"Warehouse A",destination:"Warehouse B",locationId:"TRL-4412",shipmentRef:"SH-260119",status:"At dock",lpIds:[],receivedLpIds:[]},
+ {id:"TR-4412",label:"Trailer 4412",origin:"Warehouse A",destination:"Warehouse B",locationId:"TRL-4412",shipmentRef:"SH-260119",status:"Available",lpIds:[],receivedLpIds:[]},
+];
+
+export const initialDocks:Dock[]=[
+ {id:"A-DOCK-01",warehouse:"Warehouse A",label:"Dock 1 · Inbound",status:"Available",lastChangedAt:stamp(7,0)},
+ {id:"A-DOCK-02",warehouse:"Warehouse A",label:"Dock 2 · Flex",status:"Available",lastChangedAt:stamp(7,0)},
+ {id:"A-DOCK-03",warehouse:"Warehouse A",label:"Dock 3 · Outbound",status:"Available",lastChangedAt:stamp(7,0)},
+ {id:"B-DOCK-01",warehouse:"Warehouse B",label:"Satellite Dock",status:"Available",lastChangedAt:stamp(7,0)},
 ];
 
 initialBalances.push(
- {sku:"NL-PKG-004",locationId:"TRL-4407",onHand:0,reserved:0,held:0,picked:0,inTransit:4,lastMovement:stamp(8,40)},
- {sku:"NL-PPE-003",locationId:"TRL-4407",onHand:0,reserved:0,held:0,picked:0,inTransit:3,lastMovement:stamp(8,40)},
- {sku:"NL-PPE-001",locationId:"A-BULK-01",onHand:32,reserved:0,held:0,picked:0,inTransit:0,lastMovement:stamp(8,48)},
+ {sku:"NL-PKG-004",locationId:"TRL-4407",onHand:0,reserved:0,held:0,picked:0,inTransit:toPieces("NL-PKG-004",4),lastMovement:stamp(8,40)},
+ {sku:"NL-PPE-003",locationId:"TRL-4407",onHand:0,reserved:0,held:0,picked:0,inTransit:toPieces("NL-PPE-003",3),lastMovement:stamp(8,40)},
+ {sku:"NL-PPE-001",locationId:"A-BULK-01",onHand:toPieces("NL-PPE-001",32),reserved:0,held:0,picked:0,inTransit:0,lastMovement:stamp(8,48)},
 );
 
 export const initialRoutes:MaterialRoute[]=[
@@ -93,14 +106,15 @@ export const initialRoutes:MaterialRoute[]=[
 ];
 
 export const initialReplenishmentOrders:ReplenishmentOrder[]=[
- {id:"RO-26018",kind:"Standard",status:"Assigned",sku:"NL-PPE-001",sourceLocation:"A-BULK-01",destinationLocation:"A-A01-R01-L01",requestedQty:24,pickedQty:0,droppedQty:0,routeId:"A-PRIMARY",priority:"High",createdAt:stamp(8,35),dueAt:"10:30",requestedBy:"Min/Max engine",assignedTo:"Theo Grant",reason:"Pick face is at operational minimum"},
- {id:"RO-26019",kind:"Hot Call",status:"Open",sku:"NL-PKG-007",sourceLocation:"A-BULK-01",destinationLocation:"A-PACK-01",requestedQty:4,pickedQty:0,droppedQty:0,routeId:"A-PRIMARY",priority:"Critical",createdAt:stamp(9,5),dueAt:"09:35",requestedBy:"Nia Cole",assignedTo:"Unassigned",reason:"Packing lane needs tape for SO-26125"},
+ {id:"RO-26018",kind:"Standard",status:"Assigned",sku:"NL-PPE-001",sourceLocation:"A-BULK-01",destinationLocation:"A-A01-R01-L01",requestedQty:120,pickedQty:0,droppedQty:0,routeId:"A-PRIMARY",priority:"High",createdAt:stamp(8,35),dueAt:"10:30",requestedBy:"Min/Max engine",assignedTo:"Theo Grant",reason:"Pick face is at operational minimum"},
+ {id:"RO-26019",kind:"Hot Call",status:"Open",sku:"NL-PKG-007",sourceLocation:"A-BULK-01",destinationLocation:"A-PACK-01",requestedQty:48,pickedQty:0,droppedQty:0,routeId:"A-PRIMARY",priority:"Critical",createdAt:stamp(9,5),dueAt:"09:35",requestedBy:"Nia Cole",assignedTo:"Unassigned",reason:"Packing lane needs tape for SO-26125"},
 ];
 
 export const initialOrders:Order[]=Array.from({length:12},(_,i)=>{
  const c=customers[i%customers.length],p1=products[(i*5)%products.length],p2=products[(i*5+7)%products.length];
  const status:OrderStatus=i<2?"Picking":i<4?"Allocated":i<6?"Accepted":i<8?"Ready for dispatch":i<10?"Dispatched":"Quote requested";
- return {id:`SO-26${132-i}`,customerId:c.id,customerName:c.name,email:c.email,createdAt:stamp(8+(i%8),i*3),status,lines:[{sku:p1.sku,name:p1.name,qty:3+i%4,unit:p1.unit,price:p1.price,reserved:["Allocated","Picking"].includes(status)?3+i%4:0,picked:status==="Picking"?1:0},{sku:p2.sku,name:p2.name,qty:2+i%3,unit:p2.unit,price:p2.price,reserved:0,picked:0}],total:Number(((3+i%4)*p1.price+(2+i%3)*p2.price).toFixed(2)),tracking:[{at:stamp(8+(i%8),i*3),label:"Order received"}],allocationPosted:["Allocated","Picking"].includes(status)};
+ const q1=3+i%4,q2=2+i%3,pieces1=toPieces(p1.sku,q1),pieces2=toPieces(p2.sku,q2);
+ return {id:`SO-26${132-i}`,customerId:c.id,customerName:c.name,email:c.email,createdAt:stamp(8+(i%8),i*3),status,lines:[{sku:p1.sku,name:p1.name,qty:pieces1,unit:"pcs",price:p1.price,reserved:["Allocated","Picking"].includes(status)?pieces1:0,picked:status==="Picking"?Math.min(piecesPerUnit(p1),pieces1):0,salesQty:q1,salesUnit:p1.unit},{sku:p2.sku,name:p2.name,qty:pieces2,unit:"pcs",price:p2.price,reserved:0,picked:0,salesQty:q2,salesUnit:p2.unit}],total:Number((q1*p1.price+q2*p2.price).toFixed(2)),tracking:[{at:stamp(8+(i%8),i*3),label:"Order received"}],allocationPosted:["Allocated","Picking"].includes(status)};
 });
 
 export const initialPOs:PurchaseOrder[]=[

@@ -49,9 +49,7 @@ export function physicalCapacity(location: Location, product: Product) {
     1,
     Math.min(location.palletCapacity, location.floorPositions * location.stackHeight),
   );
-  if (product.unit === "Pallet") return palletSlots;
-  if (product.unit === "Each") return palletSlots * product.packaging.piecesPerPallet;
-  return palletSlots * product.packaging.boxesPerPallet;
+  return palletSlots * product.packaging.piecesPerPallet;
 }
 
 const nextId = (model: InventoryModel, prefix: string) => {
@@ -107,7 +105,7 @@ const destinationIssue = (
   const destination = bucketFor(model, sku, destinationId);
   const capacity = Math.min(location.maxQuantity, physicalCapacity(location, product));
   if (destination.onHand + destination.inTransit + quantity > capacity) {
-    return `${location.id} capacity is ${capacity} ${product.unit}; this drop would exceed it.`;
+    return `${location.id} capacity is ${capacity} pcs; this drop would exceed it.`;
   }
   return "";
 };
@@ -207,7 +205,7 @@ export function fullLicensePlateMove(
   if (availableQuantity(source) < lp.currentQty) {
     return {
       ok: false,
-      message: `Only ${availableQuantity(source)} unreserved units are available in ${source.locationId}.`,
+      message: `Only ${availableQuantity(source)} unreserved pieces are available in ${source.locationId}.`,
     };
   }
   const beforeSource = source.onHand;
@@ -227,7 +225,7 @@ export function fullLicensePlateMove(
     source: originalSource,
     destination: input.destination,
     quantity: lp.currentQty,
-    unit: lp.packaging,
+    unit: "pcs",
     reason: input.reason,
     reference: input.reference,
     beforeSource,
@@ -295,7 +293,7 @@ export function partialLicensePlateMove(
     source: parent.locationId,
     destination: input.destination,
     quantity: input.quantity,
-    unit: parent.packaging,
+    unit: "pcs",
     reason: input.reason,
     reference: input.reference,
     beforeSource,
@@ -343,7 +341,7 @@ export function createLicensePlate(
     .reduce((sum, lp) => sum + lp.currentQty, 0);
   const unassociated = Math.max(0, bucket.onHand - associated);
   if (!Number.isFinite(input.quantity) || input.quantity <= 0 || input.quantity > unassociated) {
-    return { ok: false, message: `Only ${unassociated} unassociated units are available for a new LP.` };
+    return { ok: false, message: `Only ${unassociated} unassociated pieces are available for a new LP.` };
   }
   const at = timestamp(input.at);
   const lpId = nextId(model, "LP-NEW");
@@ -368,7 +366,7 @@ export function createLicensePlate(
     source: input.source,
     destination: input.source,
     quantity: 0,
-    unit: input.packaging,
+    unit: "pcs",
     reason: input.reason,
     reference: input.reference,
     beforeSource: bucket.onHand,
@@ -411,7 +409,7 @@ export function setLicensePlateHold(
     source: lp.locationId,
     destination: lp.locationId,
     quantity: lp.currentQty,
-    unit: lp.packaging,
+    unit: "pcs",
     reason: input.reason,
     reference: input.reference,
     beforeSource: before,
@@ -443,7 +441,6 @@ export function adjustInventory(
   const before = bucket.onHand;
   bucket.onHand += input.delta;
   bucket.lastMovement = timestamp(input.at);
-  const product = productFor(model, input.sku);
   const transactionId = appendTransaction(model, {
     action: "ADJUSTMENT",
     actor: input.actor,
@@ -451,7 +448,7 @@ export function adjustInventory(
     source: input.locationId,
     destination: input.locationId,
     quantity: Math.abs(input.delta),
-    unit: product?.unit ?? "Each",
+    unit: "pcs",
     reason: input.reason,
     reference: input.reference,
     beforeSource: before,
@@ -463,6 +460,50 @@ export function adjustInventory(
     at: input.at,
   });
   return { ok: true, message: `Adjustment posted: ${before} → ${bucket.onHand}.`, model, transactionId };
+}
+
+export function setPhysicalInventory(
+  current: InventoryModel,
+  input: CommonInput & { sku: string; locationId: string; actualQuantity: number },
+): EngineResult {
+  if (!Number.isInteger(input.actualQuantity) || input.actualQuantity < 0) {
+    return { ok: false, message: "Enter a whole-piece physical quantity of zero or more." };
+  }
+  const bucket = current.balances.find((row) => row.sku === input.sku && row.locationId === input.locationId);
+  if (!bucket) return { ok: false, message: "That SKU and location do not resolve to a stock bucket." };
+  const delta = input.actualQuantity - bucket.onHand;
+  if (delta === 0) return { ok: false, message: "Physical quantity already matches the recorded balance." };
+  return adjustInventory(current, { ...input, delta });
+}
+
+export function bulkLicensePlateMove(
+  current: InventoryModel,
+  input: CommonInput & { lpIds: string[]; destination: string },
+): EngineResult {
+  const permission = denied(input.authorized, "This role cannot move license plates.");
+  if (permission) return permission;
+  const ids = [...new Set(input.lpIds)];
+  if (!ids.length) return { ok: false, message: "Add at least one license plate." };
+  if (ids.length !== input.lpIds.length) return { ok: false, message: "A license plate was added more than once." };
+  const plates = ids.map((id) => current.licensePlates.find((lp) => lp.id === id));
+  if (plates.some((lp) => !lp)) return { ok: false, message: "One of the selected license plates was not found." };
+  const sku = plates[0]!.sku;
+  if (plates.some((lp) => lp!.sku !== sku)) return { ok: false, message: "Bulk Move accepts one part number at a time. Remove the mixed-SKU LP and continue." };
+  let next = clone(current);
+  let lastTransaction = "";
+  for (const lp of plates as LicensePlate[]) {
+    const moved = fullLicensePlateMove(next, {
+      ...input,
+      lpId: lp.id,
+      token: `${input.token}:${lp.id}`,
+      reason: input.reason || "Bulk LP move",
+      reference: input.reference,
+    });
+    if (!moved.ok || !moved.model) return { ok: false, message: moved.message };
+    next = moved.model;
+    lastTransaction = moved.transactionId ?? lastTransaction;
+  }
+  return { ok: true, message: `${ids.length} LP${ids.length === 1 ? "" : "s"} moved · ${plates.reduce((sum, lp) => sum + lp!.currentQty, 0)} pcs.`, model: next, transactionId: lastTransaction };
 }
 
 export function loadTrailer(
@@ -516,7 +557,7 @@ export function dispatchTrailer(
       source: trailer.locationId,
       destination: `IN-TRANSIT:${trailer.destination}`,
       quantity: lp.currentQty,
-      unit: lp.packaging,
+      unit: "pcs",
       reason: input.reason,
       reference: trailer.shipmentRef,
       beforeSource: beforeOnHand,
@@ -546,8 +587,8 @@ export function receiveTrailer(
   if (!input.lpIds.length) return { ok: false, message: "Select at least one LP to receive." };
   const model = clone(current);
   const trailer = model.trailers.find((item) => item.id === input.trailerId);
-  if (!trailer || !["In transit", "Part received"].includes(trailer.status)) {
-    return { ok: false, message: "Trailer is not available for receipt." };
+  if (!trailer || !["In transit", "Part received", "At dock", "Unloading"].includes(trailer.status)) {
+    return { ok: false, message: "Trailer is not checked in or available for unloading." };
   }
   const at = timestamp(input.at);
   let lastTransaction = "";
@@ -574,7 +615,7 @@ export function receiveTrailer(
       source: trailer.locationId,
       destination: input.destination,
       quantity: lp.currentQty,
-      unit: lp.packaging,
+      unit: "pcs",
       reason: input.reason,
       reference: trailer.shipmentRef,
       beforeSource,
@@ -624,7 +665,7 @@ export function postBucketTransfer(
   const available = isCustodyRelease
     ? Math.min(source.onHand, source.picked)
     : input.allowReserved ? source.onHand - source.held - source.picked : availableQuantity(source);
-  if (available < input.quantity) return { ok: false, message: `Only ${Math.max(0, available)} units can be moved.` };
+  if (available < input.quantity) return { ok: false, message: `Only ${Math.max(0, available)} pieces can be moved.` };
   const destination = bucketFor(model, input.sku, input.destination);
   const beforeSource = source.onHand;
   const beforeDestination = destination.onHand;
@@ -640,7 +681,6 @@ export function postBucketTransfer(
   }
   const at = timestamp(input.at);
   source.lastMovement = destination.lastMovement = at;
-  const product = productFor(model, input.sku);
   const transactionId = appendTransaction(model, {
     action: input.action,
     actor: input.actor,
@@ -648,7 +688,7 @@ export function postBucketTransfer(
     source: input.source,
     destination: input.destination,
     quantity: input.quantity,
-    unit: product?.unit ?? "Each",
+    unit: "pcs",
     reason: input.reason,
     reference: input.reference,
     beforeSource,
@@ -712,7 +752,6 @@ export function receiveExternal(
   destination.onHand += input.quantity;
   destination.held += Math.max(0, Math.min(input.heldQuantity ?? 0, input.quantity));
   destination.lastMovement = timestamp(input.at);
-  const product = productFor(model, input.sku);
   const transactionId = appendTransaction(model, {
     action: "RECEIPT",
     actor: input.actor,
@@ -720,7 +759,7 @@ export function receiveExternal(
     source: "SUPPLIER",
     destination: input.destination,
     quantity: input.quantity,
-    unit: product?.unit ?? "Each",
+    unit: "pcs",
     reason: input.reason,
     reference: input.reference,
     beforeSource: 0,
