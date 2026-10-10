@@ -1,0 +1,179 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  initialBalances,
+  initialLicensePlates,
+  initialMovements,
+  initialTrailers,
+  locations,
+  products,
+} from "../app/demo-data";
+import {
+  adjustInventory,
+  createLicensePlate,
+  dispatchTrailer,
+  fullLicensePlateMove,
+  loadTrailer,
+  partialLicensePlateMove,
+  receiveTrailer,
+  reconcileInventory,
+  setLicensePlateHold,
+  type InventoryModel,
+} from "../app/inventory-engine";
+
+const base = (): InventoryModel => ({
+  products: structuredClone(products),
+  locations: structuredClone(locations),
+  balances: structuredClone(initialBalances),
+  movements: structuredClone(initialMovements),
+  licensePlates: structuredClone(initialLicensePlates),
+  trailers: structuredClone(initialTrailers),
+  processedTokens: [],
+  idCounter: 500000,
+});
+
+const common = (token: string) => ({
+  actor: "QA Operator",
+  reason: "Automated scenario",
+  reference: "QA-PHASE-1",
+  token,
+  authorized: true,
+  at: "2026-10-09T20:00:00.000Z",
+});
+
+test("two distinct LPs can represent the same SKU without duplicating bucket stock", () => {
+  const model = base();
+  const plates = model.licensePlates.filter((lp) => lp.sku === "NL-PKG-007");
+  assert.equal(plates.length, 2);
+  assert.notEqual(plates[0].id, plates[1].id);
+  const bucket = model.balances.find((row) => row.sku === "NL-PKG-007" && row.locationId === plates[0].locationId)!;
+  assert.ok(plates.reduce((sum, lp) => sum + lp.currentQty, 0) <= bucket.onHand);
+});
+
+test("full two-scan LP move resolves quantity and preserves network total", () => {
+  const model = base();
+  const before = reconcileInventory(model).networkTotals["NL-PKG-007"];
+  const result = fullLicensePlateMove(model, {
+    ...common("full-1"),
+    lpId: "LP-A-260901",
+    destination: "B-STOR-01",
+  });
+  assert.equal(result.ok, true, result.message);
+  assert.equal(result.model!.licensePlates.find((lp) => lp.id === "LP-A-260901")!.locationId, "B-STOR-01");
+  assert.equal(reconcileInventory(result.model!).networkTotals["NL-PKG-007"], before);
+  assert.equal(result.model!.movements[0].action, "FULL_LP_MOVE");
+});
+
+test("partial move leaves parent quantity, creates child lineage, and reconciles", () => {
+  const model = base();
+  const result = partialLicensePlateMove(model, {
+    ...common("partial-1"),
+    lpId: "LP-A-260902",
+    quantity: 1,
+    destination: "B-STOR-02",
+  });
+  assert.equal(result.ok, true, result.message);
+  const parent = result.model!.licensePlates.find((lp) => lp.id === "LP-A-260902")!;
+  const child = result.model!.licensePlates.find((lp) => lp.id === result.lpId)!;
+  assert.equal(parent.currentQty, 2);
+  assert.equal(child.parentLpId, parent.id);
+  assert.equal(child.currentQty, 1);
+  assert.equal(reconcileInventory(result.model!).ok, true);
+});
+
+test("new LP associates existing loose stock without changing quantity", () => {
+  const model = base();
+  const bucket = model.balances.find((row) => row.sku === "NL-PKG-007" && row.locationId === "A-BULK-01")!;
+  const before = bucket.onHand;
+  const result = createLicensePlate(model, {
+    ...common("create-1"),
+    source: "A-BULK-01",
+    sku: "NL-PKG-007",
+    quantity: 2,
+    packaging: "Pack",
+  });
+  assert.equal(result.ok, true, result.message);
+  assert.equal(result.model!.balances.find((row) => row.sku === "NL-PKG-007" && row.locationId === "A-BULK-01")!.onHand, before);
+  assert.equal(result.model!.movements[0].action, "LP_CREATED");
+  assert.equal(result.model!.movements[0].quantity, 0);
+});
+
+test("partial trailer unload receives only selected LP and leaves remainder in transit", () => {
+  const model = base();
+  const result = receiveTrailer(model, {
+    ...common("trailer-partial-1"),
+    trailerId: "TR-4407",
+    lpIds: ["LP-B-260412"],
+    destination: "A-RECV-01",
+  });
+  assert.equal(result.ok, true, result.message);
+  const trailer = result.model!.trailers.find((item) => item.id === "TR-4407")!;
+  assert.equal(trailer.status, "Part received");
+  assert.deepEqual(trailer.receivedLpIds, ["LP-B-260412"]);
+  assert.equal(result.model!.licensePlates.find((lp) => lp.id === "LP-B-260413")!.status, "In transit");
+  assert.equal(reconcileInventory(result.model!).ok, true);
+});
+
+test("interwarehouse load, dispatch, and receipt never books destination early", () => {
+  let model = base();
+  const lpId = "LP-A-260904";
+  const sku = model.licensePlates.find((lp) => lp.id === lpId)!.sku;
+  const destinationBefore = model.balances.find((row) => row.sku === sku && row.locationId === "B-RECV-01")?.onHand ?? 0;
+  const loaded = loadTrailer(model, { ...common("load-1"), lpId, trailerId: "TR-4412" });
+  assert.equal(loaded.ok, true, loaded.message);
+  model = loaded.model!;
+  const dispatched = dispatchTrailer(model, { ...common("dispatch-1"), trailerId: "TR-4412" });
+  assert.equal(dispatched.ok, true, dispatched.message);
+  model = dispatched.model!;
+  assert.equal(model.balances.find((row) => row.sku === sku && row.locationId === "B-RECV-01")?.onHand ?? 0, destinationBefore);
+  assert.equal(model.licensePlates.find((lp) => lp.id === lpId)!.status, "In transit");
+  const received = receiveTrailer(model, { ...common("receipt-1"), trailerId: "TR-4412", lpIds: [lpId], destination: "B-RECV-01" });
+  assert.equal(received.ok, true, received.message);
+  assert.equal(received.model!.balances.find((row) => row.sku === sku && row.locationId === "B-RECV-01")!.onHand, destinationBefore + 8);
+  assert.equal(reconcileInventory(received.model!).ok, true);
+});
+
+test("hold and release change held quantity with append-only history", () => {
+  const model = base();
+  const held = setLicensePlateHold(model, { ...common("hold-1"), lpId: "LP-A-260905", hold: true });
+  assert.equal(held.ok, true, held.message);
+  assert.equal(held.model!.licensePlates.find((lp) => lp.id === "LP-A-260905")!.status, "Held");
+  assert.equal(held.model!.movements[0].action, "HOLD");
+  const released = setLicensePlateHold(held.model!, { ...common("release-1"), lpId: "LP-A-260905", hold: false });
+  assert.equal(released.ok, true, released.message);
+  assert.equal(released.model!.movements[0].action, "RELEASE");
+});
+
+test("authorized adjustment posts; permission denial and invalid negative do not mutate", () => {
+  const model = base();
+  const bucket = model.balances.find((row) => row.sku === "NL-PKG-007" && row.locationId === "A-BULK-01")!;
+  const allowed = adjustInventory(model, { ...common("adjust-1"), sku: bucket.sku, locationId: bucket.locationId, delta: 2 });
+  assert.equal(allowed.ok, true, allowed.message);
+  assert.equal(allowed.model!.movements[0].action, "ADJUSTMENT");
+  const denied = adjustInventory(model, { ...common("adjust-denied"), authorized: false, sku: bucket.sku, locationId: bucket.locationId, delta: 1 });
+  assert.equal(denied.ok, false);
+  assert.equal(model.balances.find((row) => row.sku === bucket.sku && row.locationId === bucket.locationId)!.onHand, bucket.onHand);
+  const impossible = adjustInventory(model, { ...common("adjust-negative"), sku: bucket.sku, locationId: bucket.locationId, delta: -9999 });
+  assert.equal(impossible.ok, false);
+});
+
+test("duplicate scan token is rejected and LP history remains searchable", () => {
+  const model = base();
+  const first = fullLicensePlateMove(model, { ...common("same-scan"), lpId: "LP-A-260901", destination: "B-STOR-01" });
+  assert.equal(first.ok, true);
+  const duplicate = fullLicensePlateMove(first.model!, { ...common("same-scan"), lpId: "LP-A-260901", destination: "B-STOR-02" });
+  assert.equal(duplicate.ok, false);
+  assert.match(duplicate.message, /already processed/i);
+  const lp = first.model!.licensePlates.find((item) => item.id === "LP-A-260901")!;
+  assert.equal(lp.history.length, 1);
+  assert.equal(lp.history[0].transactionId, first.transactionId);
+});
+
+test("reset-style fresh session remains isolated from prior mutations", () => {
+  const original = base();
+  const moved = fullLicensePlateMove(original, { ...common("session-a"), lpId: "LP-A-260901", destination: "B-STOR-01" });
+  assert.equal(moved.ok, true);
+  const fresh = base();
+  assert.equal(fresh.licensePlates.find((lp) => lp.id === "LP-A-260901")!.locationId, original.licensePlates.find((lp) => lp.id === "LP-A-260901")!.locationId);
+  assert.notEqual(fresh.licensePlates.find((lp) => lp.id === "LP-A-260901")!.locationId, moved.model!.licensePlates.find((lp) => lp.id === "LP-A-260901")!.locationId);
+});

@@ -1,50 +1,266 @@
 "use client";
-import {createContext,useCallback,useContext,useEffect,useMemo,useState} from "react";
-import {initialAudit,initialBalances,initialCounts,initialExceptions,initialMovements,initialOrders,initialPOs,initialTasks,locations,products,team,type Audit,type Balance,type CycleCount,type ExceptionItem,type Location,type Movement,type Order,type Product,type PurchaseOrder,type Task,type TeamMember} from "./demo-data";
 
-type Guide={kind:"move"|"fulfill";active:boolean;step:number;complete:boolean};
-export type DemoState={schemaVersion:1;products:Product[];locations:Location[];balances:Balance[];movements:Movement[];orders:Order[];purchaseOrders:PurchaseOrder[];tasks:Task[];exceptions:ExceptionItem[];counts:CycleCount[];team:TeamMember[];actingMemberId:string;audit:Audit[];cart:{sku:string;qty:number}[];guide:Guide;cms:{announcement:string;heroTitle:string;heroBody:string;published:boolean;nav:Record<string,boolean>;seoTitle:string;seoDescription:string};};
-const clone=<T,>(v:T):T=>structuredClone(v);const now=()=>new Date().toISOString();const id=(p:string)=>`${p}-${Date.now().toString(36).toUpperCase()}`;
-export const initialState:DemoState={schemaVersion:1,products:clone(products),locations:clone(locations),balances:clone(initialBalances),movements:clone(initialMovements),orders:clone(initialOrders),purchaseOrders:clone(initialPOs),tasks:clone(initialTasks),exceptions:clone(initialExceptions),counts:clone(initialCounts),team:clone(team),actingMemberId:"TM-01",audit:clone(initialAudit),cart:[],guide:{kind:"move",active:false,step:0,complete:false},cms:{announcement:"Regional wholesale fulfillment · Fictional interactive demonstration",heroTitle:"SUPPLY THAT KEEPS BUSINESS MOVING.",heroBody:"Reliable products, organized fulfillment, and distribution built around the businesses that depend on us.",published:true,nav:{products:true,industries:true,services:true,about:true,contact:true},seoTitle:"NORTHLINE SUPPLY CO. · Wholesale Distribution",seoDescription:"A fictional wholesale distribution and warehouse operations demonstration by Hands in the Smoke."}};
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import {
+  initialAudit, initialBalances, initialCounts, initialExceptions, initialLicensePlates,
+  initialMovements, initialOrders, initialPOs, initialTasks, initialTrailers, locations,
+  products, team, type Audit, type Balance, type CycleCount, type ExceptionItem,
+  type LicensePlate, type Location, type Movement, type Order, type Product,
+  type PurchaseOrder, type Task, type TeamMember, type Trailer,
+} from "./demo-data";
+import {
+  adjustInventory, availableQuantity, createLicensePlate, dispatchTrailer as dispatchTrailerEngine,
+  fullLicensePlateMove, loadTrailer as loadTrailerEngine, partialLicensePlateMove,
+  postBucketTransfer, receiveExternal, receiveTrailer as receiveTrailerEngine,
+  reconcileInventory, setLicensePlateHold, type EngineResult, type InventoryModel,
+} from "./inventory-engine";
 
-type ReceiptInput={poId:string;lines:{sku:string;qty:number;damaged:number}[];token:string};
-type Ctx={state:DemoState;actor:TeamMember;toast:string;clearToast:()=>void;reset:()=>void;allowed:(area:string,action?:string)=>boolean;balanceFor:(sku:string,location?:string)=>Balance[];available:(b:Balance)=>number;addCart:(sku:string,qty:number)=>void;removeCart:(sku:string)=>void;submitOrder:(contact:{name:string;email:string})=>string;allocateOrder:(orderId:string)=>{ok:boolean;message:string};moveStock:(input:{sku:string;source:string;destination:string;qty:number;reason?:string;reference?:string})=>{ok:boolean;message:string;movementId?:string};receivePO:(input:ReceiptInput)=>{ok:boolean;message:string};completePutaway:(taskId:string,destination:string)=>{ok:boolean;message:string};pickLine:(orderId:string,sku:string,location:string,qty:number)=>{ok:boolean;message:string};markPacked:(orderId:string)=>void;dispatch:(orderId:string)=>void;submitCount:(countId:string,qty:number)=>void;approveCount:(countId:string)=>void;resolveException:(exceptionId:string,note:string)=>void;createPO:(sku:string,qty:number)=>void;setActor:(id:string)=>void;updatePermissions:(memberId:string,area:string,enabled:boolean)=>void;updateLocation:(action:"add"|"toggle",payload:{id:string;zone?:string})=>{ok:boolean;message:string};updateProduct:(sku:string,patch:Partial<Product>)=>void;updateCMS:(patch:Partial<DemoState["cms"]>,publish?:boolean)=>void;startGuide:(kind:Guide["kind"])=>void;guideEvent:(event:string)=>void;};
-const C=createContext<Ctx|null>(null);const storageKey="northline-supply-demo-v1";
+type Guide = { kind: "move" | "fulfill"; active: boolean; step: number; complete: boolean };
+export type DemoState = InventoryModel & {
+  schemaVersion: 2; products: Product[]; locations: Location[]; balances: Balance[];
+  movements: Movement[]; licensePlates: LicensePlate[]; trailers: Trailer[]; orders: Order[];
+  purchaseOrders: PurchaseOrder[]; tasks: Task[]; exceptions: ExceptionItem[];
+  counts: CycleCount[]; team: TeamMember[]; actingMemberId: string; audit: Audit[];
+  cart: { sku: string; qty: number }[]; guide: Guide;
+  cms: { announcement: string; heroTitle: string; heroBody: string; published: boolean; nav: Record<string, boolean>; seoTitle: string; seoDescription: string };
+};
 
-export function DemoProvider({children}:{children:React.ReactNode}){
- const [state,setState]=useState<DemoState>(()=>clone(initialState));const [ready,setReady]=useState(false);const [toast,setToast]=useState("");
- useEffect(()=>{try{const raw=sessionStorage.getItem(storageKey);if(raw){const parsed=JSON.parse(raw);if(parsed.schemaVersion===1)setState(parsed)}}catch{}setReady(true)},[]);
- useEffect(()=>{if(ready)try{sessionStorage.setItem(storageKey,JSON.stringify(state))}catch{}},[state,ready]);
- const actor=state.team.find(t=>t.id===state.actingMemberId)??state.team[0];
- const allowed=useCallback((area:string,action="View")=>actor.role==="Owner"||(actor.status==="Active"&&(actor.permissions[area]?.includes(action)||actor.permissions.All?.includes(action))),[actor]);
- const notify=(m:string)=>{setToast(m);window.setTimeout(()=>setToast(""),4200)};
- const mutate=(fn:(d:DemoState)=>void,message?:string)=>{setState(prev=>{const next=clone(prev);fn(next);try{sessionStorage.setItem(storageKey,JSON.stringify(next))}catch{}return next});if(message)notify(message)};
- const audit=(d:DemoState,area:string,action:string,record:string,detail:string,who=actor.name)=>d.audit.unshift({id:id("AUD"),at:now(),actor:who,area,action,record,detail});
- const available=(b:Balance)=>Math.max(0,b.onHand-b.reserved-b.held);
- const balanceFor=(sku:string,location?:string)=>state.balances.filter(b=>b.sku===sku&&(!location||b.locationId===location));
- const addCart=(sku:string,qty:number)=>{const p=state.products.find(x=>x.sku===sku);if(!p||p.status!=="Published")return notify("That product is not available in the public catalog.");mutate(d=>{const line=d.cart.find(x=>x.sku===sku);if(line)line.qty=Math.min(999,line.qty+qty);else d.cart.push({sku,qty:Math.max(1,qty)})},`${p.name} added to the wholesale order.`)};
- const removeCart=(sku:string)=>mutate(d=>{d.cart=d.cart.filter(x=>x.sku!==sku)},"Product removed from the order.");
- const submitOrder=(contact:{name:string;email:string})=>{if(!state.cart.length){notify("Add at least one product before submitting.");return""}if(!contact.name.trim()||!contact.email.includes("@")){notify("Enter a contact name and a valid fictional email.");return""}const ref=`SO-26${140+state.orders.length}`;mutate(d=>{const lines=d.cart.map(c=>{const p=d.products.find(x=>x.sku===c.sku)!;return{sku:p.sku,name:p.name,qty:c.qty,unit:p.unit,price:p.price,reserved:0,picked:0}});d.orders.unshift({id:ref,customerId:id("CUS"),customerName:contact.name,email:contact.email,createdAt:now(),status:"Quote requested",lines,total:Number(lines.reduce((s,l)=>s+l.qty*l.price,0).toFixed(2)),tracking:[{at:now(),label:"Quote request received"}]});d.cart=[];audit(d,"Customer orders","Created wholesale quote request",ref,`${lines.length} lines · no payment collected`,"Demo visitor")},`Quote request ${ref} is now visible in Operations.`);return ref};
- const allocateOrder=(orderId:string)=>{if(!allowed("Operations","Edit")&&!allowed("Inventory","Edit"))return{ok:false,message:"This role cannot allocate orders."};const o=state.orders.find(x=>x.id===orderId);if(!o)return{ok:false,message:"Order not found."};if(o.allocationPosted)return{ok:false,message:"This order was already allocated. Duplicate allocation was prevented."};let shortage="";for(const line of o.lines){const total=state.balances.filter(b=>b.sku===line.sku).reduce((s,b)=>s+available(b),0);if(total<line.qty)shortage=line.sku}if(shortage){mutate(d=>{const x=d.orders.find(x=>x.id===orderId)!;x.status="Shortage";d.exceptions.unshift({id:id("EX"),type:"Allocation shortage",severity:"High",status:"Open",owner:"Rina Patel",sku:shortage,notes:`Insufficient available stock for ${orderId}.`});audit(d,"Orders","Flagged allocation shortage",orderId,`Insufficient available stock for ${shortage}`)},"Allocation stopped: a shortage needs resolution.");return{ok:false,message:"Available stock is insufficient; a shortage exception was created."}}mutate(d=>{const x=d.orders.find(x=>x.id===orderId)!;for(const line of x.lines){let remaining=line.qty;for(const b of d.balances.filter(b=>b.sku===line.sku)){const take=Math.min(remaining,Math.max(0,b.onHand-b.reserved-b.held));b.reserved+=take;line.reserved+=take;remaining-=take;if(!remaining)break}}x.status="Allocated";x.allocationPosted=true;x.tracking.push({at:now(),label:"Stock allocated"});d.tasks.unshift({id:id("TSK"),type:"Pick order",title:`Pick ${orderId}`,status:"Open",priority:"High",assignee:"Nia Cole",due:"Today",related:orderId});audit(d,"Orders","Allocated customer order",orderId,"Reserved physical stock and generated pick work");if(d.guide.active&&d.guide.kind==="fulfill"&&d.guide.step===5)d.guide.step=6},`${orderId} allocated; a pick task was created.`);return{ok:true,message:"Allocated"}};
- const moveStock=(input:{sku:string;source:string;destination:string;qty:number;reason?:string;reference?:string})=>{if(!allowed("Inventory","Edit"))return{ok:false,message:"This role cannot move stock."};if(input.source===input.destination)return{ok:false,message:"Choose a different destination."};const source=state.balances.find(b=>b.sku===input.sku&&b.locationId===input.source),destination=state.locations.find(l=>l.id===input.destination);if(!source)return{ok:false,message:"That SKU is not stocked at the scanned source."};if(!destination?.active)return{ok:false,message:"Destination is invalid or inactive."};if(!Number.isFinite(input.qty)||input.qty<=0)return{ok:false,message:"Enter a quantity greater than zero."};if(available(source)<input.qty)return{ok:false,message:`Only ${available(source)} unreserved units are available at the source.`};const movementId=id("MV");mutate(d=>{const s=d.balances.find(b=>b.sku===input.sku&&b.locationId===input.source)!;let dest=d.balances.find(b=>b.sku===input.sku&&b.locationId===input.destination);if(!dest){dest={sku:input.sku,locationId:input.destination,onHand:0,reserved:0,held:0,lastMovement:now()};d.balances.push(dest)}const bs=s.onHand,bd=dest.onHand;s.onHand-=input.qty;dest.onHand+=input.qty;s.lastMovement=dest.lastMovement=now();d.movements.unshift({id:movementId,at:now(),actor:actor.name,sku:input.sku,source:input.source,destination:input.destination,quantity:input.qty,unit:d.products.find(p=>p.sku===input.sku)?.unit??"Each",reason:input.reason??"Transfer",reference:input.reference??"Manual transfer",beforeSource:bs,afterSource:s.onHand,beforeDestination:bd,afterDestination:dest.onHand});audit(d,"Inventory",`Posted ${input.reason??"transfer"}`,movementId,`${input.qty} ${input.sku}: ${input.source} → ${input.destination}`);if(d.guide.active&&d.guide.kind==="move"&&d.guide.step>=5)d.guide.step=6},`Movement ${movementId} posted. Balances updated.`);return{ok:true,message:"Movement posted",movementId}};
- const receivePO=(input:ReceiptInput)=>{if(!allowed("Receiving","Edit")&&!allowed("Inventory","Edit"))return{ok:false,message:"This role cannot post receipts."};const po=state.purchaseOrders.find(p=>p.id===input.poId);if(!po)return{ok:false,message:"Purchase order not found."};if(po.postedReceipts.includes(input.token))return{ok:false,message:"This receipt was already posted."};if(!input.lines.some(x=>x.qty>0))return{ok:false,message:"Enter at least one received quantity."};mutate(d=>{const x=d.purchaseOrders.find(p=>p.id===input.poId)!;for(const row of input.lines){const pl=x.lines.find(l=>l.sku===row.sku);if(!pl||row.qty<0||pl.received+row.qty>pl.expected)continue;pl.received+=row.qty;pl.damaged+=Math.min(row.damaged,row.qty);const good=row.qty-Math.min(row.damaged,row.qty);let recv=d.balances.find(b=>b.sku===row.sku&&b.locationId==="A-RECV-01");if(!recv){recv={sku:row.sku,locationId:"A-RECV-01",onHand:0,reserved:0,held:0,lastMovement:now()};d.balances.push(recv)}const before=recv.onHand;recv.onHand+=good;recv.lastMovement=now();d.movements.unshift({id:id("MV"),at:now(),actor:actor.name,sku:row.sku,source:"SUPPLIER",destination:"A-RECV-01",quantity:good,unit:d.products.find(p=>p.sku===row.sku)?.unit??"Case",reason:"Receipt",reference:x.id,beforeSource:0,afterSource:0,beforeDestination:before,afterDestination:recv.onHand});if(good)d.tasks.unshift({id:id("TSK"),type:"Putaway",title:`Put away ${row.sku}`,status:"Open",priority:"Normal",assignee:"Jorge Ruiz",due:"Today",related:x.id,sku:row.sku,source:"A-RECV-01",destination:d.balances.find(b=>b.sku===row.sku&&b.locationId!=="A-RECV-01")?.locationId??"A-A01-R01-L01",qty:good});if(row.damaged)d.exceptions.unshift({id:id("EX"),type:"Receiving damage",severity:"High",status:"Open",owner:"Maya Chen",sku:row.sku,location:"A-HOLD-01",notes:`${row.damaged} damaged on ${x.id}.`})}x.postedReceipts.push(input.token);x.status=x.lines.every(l=>l.received>=l.expected)?"Received":"Part received";audit(d,"Receiving","Posted confirmed receipt",x.id,"Inventory increased only for confirmed good quantity; putaway work generated");if(d.guide.active&&d.guide.kind==="fulfill"&&d.guide.step===1)d.guide.step=2},`${input.poId} receipt posted; putaway work is ready.`);return{ok:true,message:"Receipt posted"}};
- const completePutaway=(taskId:string,destination:string)=>{const t=state.tasks.find(x=>x.id===taskId);if(!t?.sku||!t.source||!t.qty)return{ok:false,message:"Putaway task is incomplete."};const result=moveStock({sku:t.sku,source:t.source,destination,qty:t.qty,reason:"Putaway",reference:t.id});if(result.ok)mutate(d=>{const task=d.tasks.find(x=>x.id===taskId)!;task.status="Complete";task.destination=destination;task.completedAt=now();if(d.guide.active&&d.guide.kind==="fulfill"&&d.guide.step===3)d.guide.step=4},"Putaway complete; total inventory quantity was preserved.");return result};
- const pickLine=(orderId:string,sku:string,location:string,qty:number)=>{if(!allowed("Fulfillment","Edit")&&!allowed("Operations","Edit"))return{ok:false,message:"This role cannot confirm picks."};const o=state.orders.find(x=>x.id===orderId),line=o?.lines.find(l=>l.sku===sku),b=state.balances.find(x=>x.sku===sku&&x.locationId===location);if(!o||!line||!b)return{ok:false,message:"Order line or scanned stock location was not recognized."};const remain=line.qty-line.picked;if(qty<=0||qty>remain)return{ok:false,message:`Pick between 1 and ${remain}. Over-picking is blocked.`};if(b.onHand<qty||b.reserved<qty)return{ok:false,message:"The scanned location does not have enough reserved physical stock."};mutate(d=>{const x=d.orders.find(x=>x.id===orderId)!,l=x.lines.find(z=>z.sku===sku)!,bal=d.balances.find(z=>z.sku===sku&&z.locationId===location)!;const before=bal.onHand;bal.onHand-=qty;bal.reserved-=qty;l.reserved-=qty;l.picked+=qty;x.status=x.lines.every(z=>z.picked===z.qty)?"Picked":"Picking";x.tracking.push({at:now(),label:`Picked ${qty} ${sku}`});d.movements.unshift({id:id("MV"),at:now(),actor:actor.name,sku,source:location,destination:"A-PACK-01",quantity:qty,unit:l.unit,reason:"Pick",reference:orderId,beforeSource:before,afterSource:bal.onHand,beforeDestination:0,afterDestination:qty});audit(d,"Fulfillment","Confirmed pick",orderId,`${qty} ${sku} from ${location}`);if(d.guide.active&&d.guide.kind==="fulfill"&&d.guide.step===6)d.guide.step=7},`Picked ${qty} ${sku}.`);return{ok:true,message:"Pick recorded"}};
- const markPacked=(orderId:string)=>{const o=state.orders.find(x=>x.id===orderId);if(!o||o.status!=="Picked")return notify("All lines must be picked before packing.");if(!allowed("Fulfillment","Edit")&&!allowed("Operations","Edit"))return notify("This role cannot pack orders.");mutate(d=>{const x=d.orders.find(x=>x.id===orderId)!;x.status="Ready for dispatch";x.packageId=`CTN-${Date.now().toString().slice(-6)}`;x.tracking.push({at:now(),label:"Packed and ready for dispatch"});audit(d,"Fulfillment","Packed customer order",orderId,`Assigned ${x.packageId}`);if(d.guide.active&&d.guide.kind==="fulfill"&&d.guide.step===7)d.guide.step=8},`${orderId} packed and staged for dispatch.`)};
- const dispatch=(orderId:string)=>{if(!allowed("Operations","Dispatch"))return notify("Dispatch override requires manager or owner access.");const o=state.orders.find(x=>x.id===orderId);if(!o||o.status!=="Ready for dispatch")return notify("Order is not ready for dispatch.");mutate(d=>{const x=d.orders.find(x=>x.id===orderId)!;x.status="Dispatched";x.tracking.push({at:now(),label:"Dispatched from NORTHLINE (simulated)"});audit(d,"Fulfillment","Confirmed simulated dispatch",orderId,"Customer tracking updated; no real carrier record created");if(d.guide.active&&d.guide.kind==="fulfill"){d.guide.step=10;d.guide.complete=true}},`${orderId} dispatched in this demonstration.`)};
- const submitCount=(countId:string,qty:number)=>{if(!allowed("Inventory","Edit"))return notify("This role cannot submit counts.");mutate(d=>{const c=d.counts.find(x=>x.id===countId)!;c.counted=qty;c.variance=qty-c.expected;c.status=Math.abs(c.variance)>2?"Pending approval":"Recount";if(c.variance)d.exceptions.unshift({id:id("EX"),type:"Cycle count variance",severity:Math.abs(c.variance)>2?"High":"Low",status:"Open",owner:"Avery Moss",sku:c.sku,location:c.locationId,notes:`${c.id}: expected ${c.expected}, counted ${qty}. Inventory not changed pending approval.`});audit(d,"Cycle count","Submitted physical count",c.id,`Expected ${c.expected}; counted ${qty}; inventory unchanged`)},"Count recorded. Inventory was not overwritten.")};
- const approveCount=(countId:string)=>{if(!allowed("Inventory","Approve counts"))return notify("Count approval requires Inventory Controller or Owner access.");const c=state.counts.find(x=>x.id===countId);if(!c||c.counted===undefined||c.status!=="Pending approval")return notify("This count is not awaiting approval.");mutate(d=>{const x=d.counts.find(z=>z.id===countId)!;const b=d.balances.find(z=>z.sku===x.sku&&z.locationId===x.locationId);if(!b)return;const before=b.onHand;b.onHand=x.counted!;x.status="Approved";d.movements.unshift({id:id("MV"),at:now(),actor:actor.name,sku:x.sku,source:x.locationId,destination:x.locationId,quantity:Math.abs(x.counted!-before),unit:d.products.find(p=>p.sku===x.sku)?.unit??"Each",reason:"Cycle-count correction",reference:x.id,beforeSource:before,afterSource:x.counted!,beforeDestination:before,afterDestination:x.counted!});audit(d,"Cycle count","Approved inventory correction",x.id,`${before} → ${x.counted}`)},"Variance approved and adjustment posted to the movement ledger.")};
- const resolveException=(exceptionId:string,note:string)=>{if(!allowed("Operations","Edit")&&!allowed("Inventory","Edit"))return notify("This role cannot resolve exceptions.");if(!note.trim())return notify("Add a resolution note before closing this exception.");mutate(d=>{const x=d.exceptions.find(e=>e.id===exceptionId)!;x.status="Resolved";x.resolution=note;audit(d,"Exceptions","Resolved operational exception",exceptionId,note)},"Exception resolved with an audit note.")};
- const createPO=(sku:string,qty:number)=>{if(!allowed("Purchasing","Create"))return notify("This role cannot create purchase orders.");const p=state.products.find(x=>x.sku===sku);if(!p||qty<=0)return notify("Choose a valid product and quantity.");mutate(d=>{const ref=`PO-26${50+d.purchaseOrders.length}`;d.purchaseOrders.unshift({id:ref,supplierId:p.supplierId,status:"Draft",expectedAt:"2026-10-20",lines:[{sku,expected:qty,received:0,damaged:0}],postedReceipts:[],approved:false});audit(d,"Purchasing","Created draft purchase order",ref,`${qty} ${p.unit} ${sku}; not sent or paid`)},"Draft purchase order created. Nothing was sent to a supplier.")};
- const setActor=(memberId:string)=>mutate(d=>{d.actingMemberId=memberId},`Previewing as ${state.team.find(x=>x.id===memberId)?.role}.`);
- const updatePermissions=(memberId:string,area:string,enabled:boolean)=>{if(!allowed("All","Manage access"))return notify("Only the Owner can change permissions.");const member=state.team.find(x=>x.id===memberId);if(!member||member.role==="Owner")return notify("The final Owner is protected from permission changes.");mutate(d=>{const m=d.team.find(x=>x.id===memberId)!;m.permissions[area]=enabled?["View","Edit"]:[];audit(d,"Team & Access","Updated role permissions",m.name,`${area}: ${enabled?"View + Edit":"No access"}`)},"Permissions saved and enforced on actions.")};
- const updateLocation=(action:"add"|"toggle",payload:{id:string;zone?:string})=>{if(!allowed("Inventory","Edit"))return{ok:false,message:"This role cannot manage locations."};if(action==="add"){if(!/^[AB]-[A-Z0-9]+(?:-[A-Z0-9]+){1,3}$/.test(payload.id))return{ok:false,message:"Use a structured ID such as A-D01-R01-L01."};if(state.locations.some(x=>x.id===payload.id))return{ok:false,message:"That location identifier already exists."};mutate(d=>{d.locations.push({id:payload.id,warehouse:payload.id.startsWith("A-")?"Warehouse A":"Warehouse B",zone:payload.zone||"Storage",label:payload.zone||"New storage location",type:"Reserve",active:true});audit(d,"Locations","Created warehouse location",payload.id,payload.zone||"Storage")},"Location created.");return{ok:true,message:"Created"}}mutate(d=>{const l=d.locations.find(x=>x.id===payload.id)!;l.active=!l.active;audit(d,"Locations",l.active?"Activated location":"Deactivated location",l.id,"Inventory cannot move into inactive locations")},"Location status updated.");return{ok:true,message:"Updated"}};
- const updateProduct=(sku:string,patch:Partial<Product>)=>{if(!allowed("All","Edit")&&actor.role!=="Owner")return notify("Only the Owner can publish catalog changes.");mutate(d=>{Object.assign(d.products.find(x=>x.sku===sku)!,patch);audit(d,"Product CMS","Updated product",sku,Object.keys(patch).join(", "))},"Product saved to this browser session.")};
- const updateCMS=(patch:Partial<DemoState["cms"]>,publish=false)=>{if(actor.role!=="Owner")return notify("Only the Owner can publish website content.");mutate(d=>{Object.assign(d.cms,patch);if(publish)d.cms.published=true;audit(d,"Website CMS",publish?"Published website content":"Saved website draft","Public site",Object.keys(patch).join(", "))},publish?"Website changes published in this session.":"Draft saved in this session.")};
- const startGuide=(kind:Guide["kind"])=>mutate(d=>{d.guide={kind,active:true,step:0,complete:false}},kind==="move"?"Scan & Move guide started.":"Receive to Fulfill guide started.");
- const guideEvent=(event:string)=>mutate(d=>{const g=d.guide;if(event==="done"){g.complete=false;g.active=false;g.step=0;return}if(!g.active)return;const seq=g.kind==="move"?["enter-floor","open-move","scan-sku","scan-source","quantity","scan-destination","confirm","open-admin","find-movement","review-balances"]:["open-po","receive","discrepancy","putaway","open-order","allocate","pick","pack","dispatch","tracking"];if(seq[g.step]===event){g.step++;if(g.step>=seq.length){g.complete=true;g.active=false}}});
- const reset=()=>{const next=clone(initialState);setState(next);try{sessionStorage.removeItem(storageKey);sessionStorage.setItem(storageKey,JSON.stringify(next))}catch{}notify("Demo reset: inventory, orders, permissions, uploads, audit, and guided progress restored.")};
- return <C.Provider value={{state,actor,toast,clearToast:()=>setToast(""),reset,allowed,balanceFor,available,addCart,removeCart,submitOrder,allocateOrder,moveStock,receivePO,completePutaway,pickLine,markPacked,dispatch,submitCount,approveCount,resolveException,createPO,setActor,updatePermissions,updateLocation,updateProduct,updateCMS,startGuide,guideEvent}}>{ready?children:<div className="loading">Loading NORTHLINE records…</div>}</C.Provider>;
+const clone = <T,>(value: T): T => structuredClone(value);
+const now = () => new Date().toISOString();
+let runtimeCounter = 0;
+const id = (prefix: string) => `${prefix}-${Date.now().toString(36).toUpperCase()}-${++runtimeCounter}`;
+
+export const initialState: DemoState = {
+  schemaVersion: 2,
+  products: clone(products), locations: clone(locations), balances: clone(initialBalances),
+  movements: clone(initialMovements), licensePlates: clone(initialLicensePlates),
+  trailers: clone(initialTrailers), processedTokens: [], idCounter: 261000,
+  orders: clone(initialOrders), purchaseOrders: clone(initialPOs), tasks: clone(initialTasks),
+  exceptions: clone(initialExceptions), counts: clone(initialCounts), team: clone(team),
+  actingMemberId: "TM-01", audit: clone(initialAudit), cart: [],
+  guide: { kind: "move", active: false, step: 0, complete: false },
+  cms: {
+    announcement: "Regional wholesale fulfillment · Fictional interactive demonstration",
+    heroTitle: "SUPPLY THAT KEEPS BUSINESS MOVING.",
+    heroBody: "Reliable products, organized fulfillment, and distribution built around the businesses that depend on us.",
+    published: true, nav: { products: true, industries: true, services: true, about: true, contact: true },
+    seoTitle: "NORTHLINE SUPPLY CO. · Wholesale Distribution",
+    seoDescription: "A fictional wholesale distribution and warehouse operations demonstration by Hands in the Smoke.",
+  },
+};
+
+type ReceiptInput = { poId: string; lines: { sku: string; qty: number; damaged: number }[]; token: string };
+type ActionResult = { ok: boolean; message: string; movementId?: string; lpId?: string };
+type ContextValue = {
+  state: DemoState; actor: TeamMember; toast: string; clearToast: () => void; reset: () => void;
+  allowed: (area: string, action?: string) => boolean; balanceFor: (sku: string, location?: string) => Balance[];
+  available: (bucket: Balance) => number; reconciliation: ReturnType<typeof reconcileInventory>;
+  addCart: (sku: string, qty: number) => void; removeCart: (sku: string) => void;
+  submitOrder: (contact: { name: string; email: string }) => string; allocateOrder: (orderId: string) => ActionResult;
+  moveStock: (input: { sku: string; source: string; destination: string; qty: number; reason?: string; reference?: string }) => ActionResult;
+  moveLicensePlate: (input: { lpId: string; destination: string; token: string }) => ActionResult;
+  partialMoveLicensePlate: (input: { lpId: string; quantity: number; destination: string; token: string; reason: string }) => ActionResult;
+  createLP: (input: { source: string; sku: string; quantity: number; packaging: LicensePlate["packaging"]; reason: string; token: string }) => ActionResult;
+  holdLP: (lpId: string, hold: boolean, reason: string, token: string) => ActionResult;
+  adjustBucket: (sku: string, locationId: string, delta: number, reason: string, token: string) => ActionResult;
+  loadTrailer: (lpId: string, trailerId: string, token: string) => ActionResult;
+  dispatchTrailer: (trailerId: string, token: string) => ActionResult;
+  receiveTrailer: (trailerId: string, lpIds: string[], destination: string, token: string) => ActionResult;
+  receivePO: (input: ReceiptInput) => ActionResult; completePutaway: (taskId: string, destination: string) => ActionResult;
+  pickLine: (orderId: string, sku: string, location: string, qty: number) => ActionResult;
+  markPacked: (orderId: string) => void; dispatch: (orderId: string) => void;
+  submitCount: (countId: string, qty: number) => void; approveCount: (countId: string) => void;
+  resolveException: (exceptionId: string, note: string) => void; createPO: (sku: string, qty: number) => void;
+  setActor: (id: string) => void; updatePermissions: (memberId: string, area: string, enabled: boolean) => void;
+  updateLocation: (action: "add" | "toggle", payload: { id: string; zone?: string }) => ActionResult;
+  updateProduct: (sku: string, patch: Partial<Product>) => void;
+  updateCMS: (patch: Partial<DemoState["cms"]>, publish?: boolean) => void;
+  startGuide: (kind: Guide["kind"]) => void; guideEvent: (event: string) => void;
+};
+
+const Context = createContext<ContextValue | null>(null);
+const storageKey = "northline-supply-demo-v2";
+
+export function DemoProvider({ children }: { children: React.ReactNode }) {
+  const [state, setState] = useState<DemoState>(() => clone(initialState));
+  const [ready, setReady] = useState(false);
+  const [toast, setToast] = useState("");
+
+  useEffect(() => {
+    // Session hydration is intentionally client-only; every browser tab owns an isolated demo copy.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    try { const raw = sessionStorage.getItem(storageKey); if (raw) { const parsed = JSON.parse(raw); if (parsed.schemaVersion === 2) setState(parsed); } } catch {}
+    setReady(true);
+  }, []);
+  useEffect(() => { if (ready) try { sessionStorage.setItem(storageKey, JSON.stringify(state)); } catch {} }, [state, ready]);
+
+  const actor = state.team.find((member) => member.id === state.actingMemberId) ?? state.team[0];
+  const allowed = useCallback((area: string, action = "View") => actor.role === "Owner" || (actor.status === "Active" && (actor.permissions[area]?.includes(action) || actor.permissions.All?.includes(action))), [actor]);
+  const notify = (message: string) => { setToast(message); window.setTimeout(() => setToast(""), 4200); };
+  const mutate = (fn: (draft: DemoState) => void, message?: string) => {
+    setState((previous) => { const next = clone(previous); fn(next); try { sessionStorage.setItem(storageKey, JSON.stringify(next)); } catch {} return next; });
+    if (message) notify(message);
+  };
+  const audit = (draft: DemoState, area: string, action: string, record: string, detail: string, who = actor.name) =>
+    draft.audit.unshift({ id: id("AUD"), at: now(), actor: who, area, action, record, detail });
+  const commitEngine = (result: EngineResult, area: string, action: string, record: string, detail: string): ActionResult => {
+    if (!result.ok || !result.model) { notify(result.message); return { ok: false, message: result.message }; }
+    const next = result.model as DemoState; audit(next, area, action, record, detail); setState(next);
+    try { sessionStorage.setItem(storageKey, JSON.stringify(next)); } catch {}
+    notify(result.message); return { ok: true, message: result.message, movementId: result.transactionId, lpId: result.lpId };
+  };
+  const available = (bucket: Balance) => availableQuantity(bucket);
+  const balanceFor = (sku: string, location?: string) => state.balances.filter((bucket) => bucket.sku === sku && (!location || bucket.locationId === location));
+
+  const addCart = (sku: string, qty: number) => {
+    const product = state.products.find((item) => item.sku === sku);
+    if (!product || product.status !== "Published") return notify("That product is not available in the public catalog.");
+    mutate((draft) => { const line = draft.cart.find((item) => item.sku === sku); if (line) line.qty = Math.min(999, line.qty + qty); else draft.cart.push({ sku, qty: Math.max(1, qty) }); }, `${product.name} added to the wholesale order.`);
+  };
+  const removeCart = (sku: string) => mutate((draft) => { draft.cart = draft.cart.filter((item) => item.sku !== sku); }, "Product removed from the order.");
+  const submitOrder = (contact: { name: string; email: string }) => {
+    if (!state.cart.length) { notify("Add at least one product before submitting."); return ""; }
+    if (!contact.name.trim() || !contact.email.includes("@")) { notify("Enter a contact name and a valid fictional email."); return ""; }
+    const ref = `SO-26${140 + state.orders.length}`;
+    mutate((draft) => {
+      const lines = draft.cart.map((cartLine) => { const product = draft.products.find((item) => item.sku === cartLine.sku)!; return { sku: product.sku, name: product.name, qty: cartLine.qty, unit: product.unit, price: product.price, reserved: 0, picked: 0 }; });
+      draft.orders.unshift({ id: ref, customerId: id("CUS"), customerName: contact.name, email: contact.email, createdAt: now(), status: "Quote requested", lines, total: Number(lines.reduce((sum, line) => sum + line.qty * line.price, 0).toFixed(2)), tracking: [{ at: now(), label: "Quote request received" }] });
+      draft.cart = []; audit(draft, "Customer orders", "Created wholesale quote request", ref, `${lines.length} lines · no payment collected`, "Demo visitor");
+    }, `Quote request ${ref} is now visible in Operations.`);
+    return ref;
+  };
+
+  const allocateOrder = (orderId: string): ActionResult => {
+    if (!allowed("Operations", "Edit") && !allowed("Inventory", "Edit")) return { ok: false, message: "This role cannot allocate orders." };
+    const order = state.orders.find((item) => item.id === orderId);
+    if (!order) return { ok: false, message: "Order not found." };
+    if (order.allocationPosted) return { ok: false, message: "This order was already allocated. Duplicate allocation was prevented." };
+    const shortage = order.lines.find((line) => state.balances.filter((bucket) => bucket.sku === line.sku).reduce((sum, bucket) => sum + available(bucket), 0) < line.qty);
+    if (shortage) {
+      mutate((draft) => { const target = draft.orders.find((item) => item.id === orderId)!; target.status = "Shortage"; draft.exceptions.unshift({ id: id("EX"), type: "Allocation shortage", severity: "High", status: "Open", owner: "Rina Patel", sku: shortage.sku, notes: `Insufficient available stock for ${orderId}.` }); audit(draft, "Orders", "Flagged allocation shortage", orderId, `Insufficient available stock for ${shortage.sku}`); }, "Allocation stopped: a shortage needs resolution.");
+      return { ok: false, message: "Available stock is insufficient; a shortage exception was created." };
+    }
+    mutate((draft) => {
+      const target = draft.orders.find((item) => item.id === orderId)!;
+      for (const line of target.lines) { let remaining = line.qty; for (const bucket of draft.balances.filter((item) => item.sku === line.sku)) { const take = Math.min(remaining, availableQuantity(bucket)); bucket.reserved += take; line.reserved += take; remaining -= take; if (!remaining) break; } }
+      target.status = "Allocated"; target.allocationPosted = true; target.tracking.push({ at: now(), label: "Stock allocated" });
+      draft.tasks.unshift({ id: id("TSK"), type: "Pick order", title: `Pick ${orderId}`, status: "Open", priority: "High", assignee: "Nia Cole", due: "Today", related: orderId });
+      audit(draft, "Orders", "Allocated customer order", orderId, "Reserved bucket stock and generated pick work"); if (draft.guide.active && draft.guide.kind === "fulfill" && draft.guide.step === 5) draft.guide.step = 6;
+    }, `${orderId} allocated; a pick task was created.`);
+    return { ok: true, message: "Allocated" };
+  };
+
+  const moveStock = (input: { sku: string; source: string; destination: string; qty: number; reason?: string; reference?: string }): ActionResult => {
+    const result = postBucketTransfer(state, { sku: input.sku, source: input.source, destination: input.destination, quantity: input.qty, action: input.reason === "Putaway" ? "PUTAWAY" : "TRANSFER", actor: actor.name, reason: input.reason ?? "Bucket transfer", reference: input.reference ?? "Manual transfer", token: id("BUCKET"), authorized: allowed("Inventory", "Edit") });
+    return commitEngine(result, "Inventory", `Posted ${input.reason ?? "bucket transfer"}`, result.transactionId ?? input.sku, `${input.qty} ${input.sku}: ${input.source} → ${input.destination}`);
+  };
+  const moveLicensePlate = (input: { lpId: string; destination: string; token: string }): ActionResult => {
+    const lp = state.licensePlates.find((item) => item.id === input.lpId);
+    const result = fullLicensePlateMove(state, { ...input, actor: actor.name, reason: "Two-scan full LP move", reference: "Warehouse Floor", authorized: allowed("Inventory", "Edit") });
+    const committed = commitEngine(result, "Inventory", "Posted full LP move", input.lpId, `${lp?.currentQty ?? 0} ${lp?.sku ?? ""}: ${lp?.locationId ?? "?"} → ${input.destination}`);
+    if (committed.ok) mutate((draft) => { if (draft.guide.active && draft.guide.kind === "move") draft.guide.step = 5; });
+    return committed;
+  };
+  const partialMoveLicensePlate = (input: { lpId: string; quantity: number; destination: string; token: string; reason: string }) => commitEngine(partialLicensePlateMove(state, { ...input, actor: actor.name, reference: "Warehouse Floor partial move", authorized: allowed("Inventory", "Edit") }), "Inventory", "Posted partial LP move", input.lpId, `${input.quantity} units moved to ${input.destination}; child LP created`);
+  const createLP = (input: { source: string; sku: string; quantity: number; packaging: LicensePlate["packaging"]; reason: string; token: string }) => commitEngine(createLicensePlate(state, { ...input, actor: actor.name, reference: "Existing bucket stock", authorized: allowed("Inventory", "Edit") }), "Inventory", "Created license plate", input.sku, `${input.quantity} at ${input.source}; authoritative bucket quantity unchanged`);
+  const holdLP = (lpId: string, hold: boolean, reason: string, token: string) => commitEngine(setLicensePlateHold(state, { lpId, hold, reason, token, actor: actor.name, reference: "LP exception control", authorized: allowed("Inventory", "Adjust") }), "Inventory", hold ? "Placed LP on hold" : "Released LP hold", lpId, reason);
+  const adjustBucket = (sku: string, locationId: string, delta: number, reason: string, token: string) => commitEngine(adjustInventory(state, { sku, locationId, delta, reason, token, actor: actor.name, reference: "Supervisor adjustment", authorized: allowed("Inventory", "Adjust") }), "Inventory", "Posted authorized adjustment", `${sku}@${locationId}`, `${delta > 0 ? "+" : ""}${delta} · ${reason}`);
+  const loadTrailer = (lpId: string, trailerId: string, token: string) => commitEngine(loadTrailerEngine(state, { lpId, trailerId, token, actor: actor.name, reason: "Interwarehouse load", reference: trailerId, authorized: allowed("Inventory", "Edit") }), "Interwarehouse", "Loaded LP to trailer", trailerId, lpId);
+  const dispatchTrailer = (trailerId: string, token: string) => commitEngine(dispatchTrailerEngine(state, { trailerId, token, actor: actor.name, reason: "Interwarehouse dispatch", reference: trailerId, authorized: allowed("Operations", "Dispatch") }), "Interwarehouse", "Dispatched trailer", trailerId, "LP custody changed to in transit; destination inventory unchanged");
+  const receiveTrailer = (trailerId: string, lpIds: string[], destination: string, token: string) => commitEngine(receiveTrailerEngine(state, { trailerId, lpIds, destination, token, actor: actor.name, reason: "Partial trailer receipt", reference: trailerId, authorized: allowed("Receiving", "Edit") || allowed("Inventory", "Edit") }), "Interwarehouse", "Received selected trailer LPs", trailerId, `${lpIds.join(", ")} → ${destination}`);
+
+  const receivePO = (input: ReceiptInput): ActionResult => {
+    if (!allowed("Receiving", "Edit") && !allowed("Inventory", "Edit")) return { ok: false, message: "This role cannot post receipts." };
+    const po = state.purchaseOrders.find((item) => item.id === input.poId);
+    if (!po) return { ok: false, message: "Purchase order not found." };
+    if (po.postedReceipts.includes(input.token)) return { ok: false, message: "This receipt was already posted." };
+    if (!input.lines.some((line) => line.qty > 0)) return { ok: false, message: "Enter at least one received quantity." };
+    let next = clone(state) as InventoryModel; const generated: { sku: string; qty: number; lpId?: string }[] = [];
+    for (const row of input.lines) {
+      const poLine = po.lines.find((line) => line.sku === row.sku);
+      if (!poLine || row.qty < 0 || poLine.received + row.qty > poLine.expected || row.damaged < 0 || row.damaged > row.qty) return { ok: false, message: `Invalid received quantities for ${row.sku}.` };
+      const good = row.qty - row.damaged;
+      if (good > 0) {
+        const received = receiveExternal(next, { sku: row.sku, destination: "A-RECV-01", quantity: good, actor: actor.name, reason: "Confirmed PO receipt", reference: input.poId, token: `${input.token}:${row.sku}:good`, authorized: true });
+        if (!received.ok || !received.model) return { ok: false, message: received.message }; next = received.model;
+        const product = state.products.find((item) => item.sku === row.sku)!;
+        const plated = createLicensePlate(next, { source: "A-RECV-01", sku: row.sku, quantity: good, packaging: product.unit, sourceShipment: input.poId, actor: actor.name, reason: "Inbound handling unit", reference: input.poId, token: `${input.token}:${row.sku}:lp`, authorized: true });
+        if (!plated.ok || !plated.model) return { ok: false, message: plated.message }; next = plated.model; generated.push({ sku: row.sku, qty: good, lpId: plated.lpId });
+      }
+      if (row.damaged > 0) {
+        const damaged = receiveExternal(next, { sku: row.sku, destination: "A-HOLD-01", quantity: row.damaged, heldQuantity: row.damaged, actor: actor.name, reason: "Damaged receipt to quality hold", reference: input.poId, token: `${input.token}:${row.sku}:damage`, authorized: true });
+        if (!damaged.ok || !damaged.model) return { ok: false, message: damaged.message }; next = damaged.model;
+      }
+    }
+    const draft = next as DemoState; const target = draft.purchaseOrders.find((item) => item.id === input.poId)!;
+    for (const row of input.lines) { const line = target.lines.find((item) => item.sku === row.sku)!; line.received += row.qty; line.damaged += row.damaged; if (row.damaged) draft.exceptions.unshift({ id: id("EX"), type: "Receiving damage", severity: "High", status: "Open", owner: "Maya Chen", sku: row.sku, location: "A-HOLD-01", notes: `${row.damaged} damaged on ${target.id}.` }); }
+    for (const item of generated) draft.tasks.unshift({ id: id("TSK"), type: "Putaway", title: `Put away ${item.lpId}`, status: "Open", priority: "Normal", assignee: "Jorge Ruiz", due: "Today", related: target.id, sku: item.sku, source: "A-RECV-01", destination: "A-BULK-01", qty: item.qty, lpId: item.lpId });
+    target.postedReceipts.push(input.token); target.status = target.lines.every((line) => line.received >= line.expected) ? "Received" : "Part received";
+    audit(draft, "Receiving", "Posted confirmed receipt", target.id, "Bucket inventory increased, LPs created, damage held, and putaway work generated");
+    if (draft.guide.active && draft.guide.kind === "fulfill" && draft.guide.step === 1) draft.guide.step = 2;
+    setState(draft); notify(`${input.poId} receipt posted; ${generated.length} putaway LP${generated.length === 1 ? "" : "s"} created.`); return { ok: true, message: "Receipt posted" };
+  };
+
+  const completePutaway = (taskId: string, destination: string): ActionResult => {
+    const task = state.tasks.find((item) => item.id === taskId);
+    if (!task?.sku || !task.source || !task.qty) return { ok: false, message: "Putaway task is incomplete." };
+    const result = task.lpId ? moveLicensePlate({ lpId: task.lpId, destination, token: `putaway:${task.id}` }) : moveStock({ sku: task.sku, source: task.source, destination, qty: task.qty, reason: "Putaway", reference: task.id });
+    if (result.ok) mutate((draft) => { const target = draft.tasks.find((item) => item.id === taskId)!; target.status = "Complete"; target.destination = destination; target.completedAt = now(); if (draft.guide.active && draft.guide.kind === "fulfill" && draft.guide.step === 3) draft.guide.step = 4; }, "Putaway complete; network inventory quantity was preserved.");
+    return result;
+  };
+  const pickLine = (orderId: string, sku: string, location: string, qty: number): ActionResult => {
+    if (!allowed("Fulfillment", "Edit") && !allowed("Operations", "Edit")) return { ok: false, message: "This role cannot confirm picks." };
+    const order = state.orders.find((item) => item.id === orderId); const line = order?.lines.find((item) => item.sku === sku); const bucket = state.balances.find((item) => item.sku === sku && item.locationId === location);
+    if (!order || !line || !bucket) return { ok: false, message: "Order line or scanned stock location was not recognized." };
+    const remaining = line.qty - line.picked; if (qty <= 0 || qty > remaining) return { ok: false, message: `Pick between 1 and ${remaining}. Over-picking is blocked.` };
+    if (bucket.onHand < qty || bucket.reserved < qty) return { ok: false, message: "The scanned location does not have enough reserved physical stock." };
+    const posted = postBucketTransfer(state, { sku, source: location, destination: "A-PACK-01", quantity: qty, action: "PICK", allowReserved: true, actor: actor.name, reason: "Customer order pick", reference: orderId, token: `pick:${orderId}:${sku}:${line.picked + qty}`, authorized: true });
+    if (!posted.ok || !posted.model) return { ok: false, message: posted.message };
+    const draft = posted.model as DemoState; const targetOrder = draft.orders.find((item) => item.id === orderId)!; const targetLine = targetOrder.lines.find((item) => item.sku === sku)!;
+    targetLine.reserved = Math.max(0, targetLine.reserved - qty); targetLine.picked += qty; targetOrder.status = targetOrder.lines.every((item) => item.picked === item.qty) ? "Picked" : "Picking"; targetOrder.tracking.push({ at: now(), label: `Picked ${qty} ${sku}` });
+    audit(draft, "Fulfillment", "Confirmed pick", orderId, `${qty} ${sku} from ${location} to A-PACK-01`); if (draft.guide.active && draft.guide.kind === "fulfill" && draft.guide.step === 6) draft.guide.step = 7;
+    setState(draft); notify(`Picked ${qty} ${sku}.`); return { ok: true, message: "Pick recorded", movementId: posted.transactionId };
+  };
+
+  const markPacked = (orderId: string) => {
+    const order = state.orders.find((item) => item.id === orderId); if (!order || order.status !== "Picked") return notify("All lines must be picked before packing.");
+    if (!allowed("Fulfillment", "Edit") && !allowed("Operations", "Edit")) return notify("This role cannot pack orders.");
+    mutate((draft) => { const target = draft.orders.find((item) => item.id === orderId)!; target.status = "Ready for dispatch"; target.packageId = `CTN-${Date.now().toString().slice(-6)}`; target.tracking.push({ at: now(), label: "Packed and ready for dispatch" }); audit(draft, "Fulfillment", "Packed customer order", orderId, `Assigned ${target.packageId}`); if (draft.guide.active && draft.guide.kind === "fulfill" && draft.guide.step === 7) draft.guide.step = 8; }, `${orderId} packed and staged for dispatch.`);
+  };
+  const dispatch = (orderId: string) => {
+    if (!allowed("Operations", "Dispatch")) return notify("Dispatch override requires manager or owner access."); const order = state.orders.find((item) => item.id === orderId); if (!order || order.status !== "Ready for dispatch") return notify("Order is not ready for dispatch.");
+    mutate((draft) => { const target = draft.orders.find((item) => item.id === orderId)!; target.status = "Dispatched"; target.tracking.push({ at: now(), label: "Dispatched from NORTHLINE (simulated)" }); audit(draft, "Fulfillment", "Confirmed simulated dispatch", orderId, "Customer tracking updated; no real carrier record created"); if (draft.guide.active && draft.guide.kind === "fulfill") { draft.guide.step = 10; draft.guide.complete = true; } }, `${orderId} dispatched in this demonstration.`);
+  };
+  const submitCount = (countId: string, qty: number) => {
+    if (!allowed("Inventory", "Edit")) return notify("This role cannot submit counts.");
+    mutate((draft) => { const count = draft.counts.find((item) => item.id === countId)!; count.counted = qty; count.variance = qty - count.expected; count.status = Math.abs(count.variance) > 2 ? "Pending approval" : "Recount"; if (count.variance) draft.exceptions.unshift({ id: id("EX"), type: "Cycle count variance", severity: Math.abs(count.variance) > 2 ? "High" : "Low", status: "Open", owner: "Avery Moss", sku: count.sku, location: count.locationId, notes: `${count.id}: expected ${count.expected}, counted ${qty}. Inventory not changed pending approval.` }); audit(draft, "Cycle count", "Submitted physical count", count.id, `Expected ${count.expected}; counted ${qty}; inventory unchanged`); }, "Count recorded. Inventory was not overwritten.");
+  };
+  const approveCount = (countId: string) => {
+    if (!allowed("Inventory", "Approve counts")) return notify("Count approval requires Inventory Controller or Owner access."); const count = state.counts.find((item) => item.id === countId); if (!count || count.counted === undefined || count.status !== "Pending approval") return notify("This count is not awaiting approval."); const bucket = state.balances.find((item) => item.sku === count.sku && item.locationId === count.locationId); if (!bucket) return notify("The counted bucket no longer exists.");
+    const result = adjustInventory(state, { sku: count.sku, locationId: count.locationId, delta: count.counted - bucket.onHand, actor: actor.name, reason: "Approved cycle-count variance", reference: count.id, token: `count:${count.id}:approval`, authorized: true }); if (!result.ok || !result.model) return notify(result.message);
+    const draft = result.model as DemoState; draft.counts.find((item) => item.id === countId)!.status = "Approved"; audit(draft, "Cycle count", "Approved inventory correction", count.id, `${bucket.onHand} → ${count.counted}`); setState(draft); notify("Variance approved and append-only adjustment posted.");
+  };
+  const resolveException = (exceptionId: string, note: string) => { if (!allowed("Operations", "Edit") && !allowed("Inventory", "Edit")) return notify("This role cannot resolve exceptions."); if (!note.trim()) return notify("Add a resolution note before closing this exception."); mutate((draft) => { const exception = draft.exceptions.find((item) => item.id === exceptionId)!; exception.status = "Resolved"; exception.resolution = note; audit(draft, "Exceptions", "Resolved operational exception", exceptionId, note); }, "Exception resolved with an audit note."); };
+  const createPO = (sku: string, qty: number) => { if (!allowed("Purchasing", "Create")) return notify("This role cannot create purchase orders."); const product = state.products.find((item) => item.sku === sku); if (!product || qty <= 0) return notify("Choose a valid product and quantity."); mutate((draft) => { const ref = `PO-26${50 + draft.purchaseOrders.length}`; draft.purchaseOrders.unshift({ id: ref, supplierId: product.supplierId, status: "Draft", expectedAt: "2026-10-20", lines: [{ sku, expected: qty, received: 0, damaged: 0 }], postedReceipts: [], approved: false }); audit(draft, "Purchasing", "Created draft purchase order", ref, `${qty} ${product.unit} ${sku}; not sent or paid`); }, "Draft purchase order created. Nothing was sent to a supplier."); };
+  const setActor = (memberId: string) => mutate((draft) => { draft.actingMemberId = memberId; }, `Previewing as ${state.team.find((item) => item.id === memberId)?.role}.`);
+  const updatePermissions = (memberId: string, area: string, enabled: boolean) => { if (!allowed("All", "Manage access")) return notify("Only the Owner can change permissions."); const member = state.team.find((item) => item.id === memberId); if (!member || member.role === "Owner") return notify("The final Owner is protected from permission changes."); mutate((draft) => { const target = draft.team.find((item) => item.id === memberId)!; target.permissions[area] = enabled ? ["View", "Edit"] : []; audit(draft, "Team & Access", "Updated role permissions", target.name, `${area}: ${enabled ? "View + Edit" : "No access"}`); }, "Permissions saved and enforced on actions."); };
+  const updateLocation = (action: "add" | "toggle", payload: { id: string; zone?: string }): ActionResult => {
+    if (!allowed("Inventory", "Edit")) return { ok: false, message: "This role cannot manage locations." };
+    if (action === "add") {
+      if (!/^[AB]-[A-Z0-9]+(?:-[A-Z0-9]+){1,3}$/.test(payload.id)) return { ok: false, message: "Use a structured ID such as A-D01-R01-L01." };
+      if (state.locations.some((item) => item.id === payload.id)) return { ok: false, message: "That location identifier already exists." };
+      mutate((draft) => { draft.locations.push({ id: payload.id, warehouse: payload.id.startsWith("A-") ? "Warehouse A" : "Warehouse B", zone: payload.zone || "Storage", label: payload.zone || "New storage location", type: "Reserve", active: true, purpose: "General", floorPositions: 2, stackHeight: 2, palletCapacity: 4, operationalMin: 0, maxQuantity: 192, replenishment: "By task", route: payload.id.startsWith("A-") ? "A-PRIMARY" : "B-SATELLITE", locationKind: "Storage" }); audit(draft, "Locations", "Created warehouse location", payload.id, payload.zone || "Storage"); }, "Location created."); return { ok: true, message: "Created" };
+    }
+    mutate((draft) => { const location = draft.locations.find((item) => item.id === payload.id)!; location.active = !location.active; audit(draft, "Locations", location.active ? "Activated location" : "Deactivated location", location.id, "Inventory cannot move into inactive locations"); }, "Location status updated."); return { ok: true, message: "Updated" };
+  };
+  const updateProduct = (sku: string, patch: Partial<Product>) => { if (!allowed("All", "Edit") && actor.role !== "Owner") return notify("Only the Owner can publish catalog changes."); mutate((draft) => { Object.assign(draft.products.find((item) => item.sku === sku)!, patch); audit(draft, "Product CMS", "Updated product", sku, Object.keys(patch).join(", ")); }, "Product saved to this browser session."); };
+  const updateCMS = (patch: Partial<DemoState["cms"]>, publish = false) => { if (actor.role !== "Owner") return notify("Only the Owner can publish website content."); mutate((draft) => { Object.assign(draft.cms, patch); if (publish) draft.cms.published = true; audit(draft, "Website CMS", publish ? "Published website content" : "Saved website draft", "Public site", Object.keys(patch).join(", ")); }, publish ? "Website changes published in this session." : "Draft saved in this session."); };
+  const startGuide = (kind: Guide["kind"]) => mutate((draft) => { draft.guide = { kind, active: true, step: 0, complete: false }; }, kind === "move" ? "Scan & Move guide started." : "Receive to Fulfill guide started.");
+  const guideEvent = (event: string) => mutate((draft) => { const guide = draft.guide; if (event === "done") { guide.complete = false; guide.active = false; guide.step = 0; return; } if (!guide.active) return; const sequence = guide.kind === "move" ? ["enter-floor", "open-move", "scan-lp", "scan-destination", "confirm", "open-admin", "find-movement", "review-balances"] : ["open-po", "receive", "discrepancy", "putaway", "open-order", "allocate", "pick", "pack", "dispatch", "tracking"]; if (sequence[guide.step] === event) { guide.step += 1; if (guide.step >= sequence.length) { guide.complete = true; guide.active = false; } } });
+  const reset = () => { const next = clone(initialState); setState(next); try { sessionStorage.removeItem(storageKey); sessionStorage.setItem(storageKey, JSON.stringify(next)); } catch {} notify("Demo reset: LPs, buckets, trailers, orders, permissions, audit, and guided progress restored."); };
+
+  return <Context.Provider value={{ state, actor, toast, clearToast: () => setToast(""), reset, allowed, balanceFor, available, reconciliation: reconcileInventory(state), addCart, removeCart, submitOrder, allocateOrder, moveStock, moveLicensePlate, partialMoveLicensePlate, createLP, holdLP, adjustBucket, loadTrailer, dispatchTrailer, receiveTrailer, receivePO, completePutaway, pickLine, markPacked, dispatch, submitCount, approveCount, resolveException, createPO, setActor, updatePermissions, updateLocation, updateProduct, updateCMS, startGuide, guideEvent }}>{ready ? children : <div className="loading">Loading NORTHLINE records…</div>}</Context.Provider>;
 }
-export function useDemo(){const c=useContext(C);if(!c)throw new Error("useDemo requires DemoProvider");return c}
-export const money=(n:number)=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(n);
+
+export function useDemo() { const context = useContext(Context); if (!context) throw new Error("useDemo requires DemoProvider"); return context; }
+export const money = (value: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(value);
