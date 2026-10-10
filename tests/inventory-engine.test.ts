@@ -139,6 +139,31 @@ test("interwarehouse load, dispatch, and receipt never books destination early",
   assert.equal(reconcileInventory(received.model!).ok, true);
 });
 
+test("trailer departure preserves onboard LP custody and total inventory while blocking duplicate dispatch", () => {
+  let model = base();
+  const trailerId = "TR-4412";
+  const lpId = "LP-A-260904";
+  const lpBefore = structuredClone(model.licensePlates.find((lp) => lp.id === lpId)!);
+  const totalBefore = model.balances.reduce((sum, row) => sum + row.onHand + row.inTransit, 0);
+  const loaded = loadTrailer(model, { ...common("release-load-1"), lpId, trailerId });
+  assert.equal(loaded.ok, true, loaded.message);
+  model = loaded.model!;
+  const released = dispatchTrailer(model, { ...common("release-dispatch-1"), trailerId });
+  assert.equal(released.ok, true, released.message);
+  const departed = released.model!;
+  const trailer = departed.trailers.find((item) => item.id === trailerId)!;
+  const lp = departed.licensePlates.find((item) => item.id === lpId)!;
+  assert.equal(trailer.status, "In transit");
+  assert.equal(trailer.lpIds.includes(lpId), true);
+  assert.equal(lp.status, "In transit");
+  assert.equal(lp.currentQty, lpBefore.currentQty);
+  assert.equal(departed.balances.reduce((sum, row) => sum + row.onHand + row.inTransit, 0), totalBefore);
+  assert.equal(reconcileInventory(departed).ok, true);
+  const duplicate = dispatchTrailer(departed, { ...common("release-dispatch-1"), trailerId });
+  assert.equal(duplicate.ok, false);
+  assert.match(duplicate.message, /already processed/i);
+});
+
 test("hold and release change held quantity with append-only history", () => {
   const model = base();
   const held = setLicensePlateHold(model, { ...common("hold-1"), lpId: "LP-A-260905", hold: true });
