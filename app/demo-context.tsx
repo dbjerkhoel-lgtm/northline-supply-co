@@ -3,24 +3,26 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import {
   initialAudit, initialBalances, initialCounts, initialExceptions, initialLicensePlates,
-  initialMovements, initialOrders, initialPOs, initialTasks, initialTrailers, locations,
+  initialMovements, initialOrders, initialPOs, initialReplenishmentOrders, initialRoutes, initialTasks, initialTrailers, locations,
   products, team, type Audit, type Balance, type CycleCount, type ExceptionItem,
   type LicensePlate, type Location, type Movement, type Order, type Product,
-  type PurchaseOrder, type Task, type TeamMember, type Trailer,
+  type MaterialRoute, type PurchaseOrder, type ReplenishmentOrder, type Task, type TeamMember, type Trailer,
 } from "./demo-data";
 import {
   adjustInventory, availableQuantity, createLicensePlate, dispatchTrailer as dispatchTrailerEngine,
   fullLicensePlateMove, loadTrailer as loadTrailerEngine, partialLicensePlateMove,
   postBucketTransfer, receiveExternal, receiveTrailer as receiveTrailerEngine,
-  reconcileInventory, setLicensePlateHold, type EngineResult, type InventoryModel,
+  reconcileInventory, routeDrop as routeDropEngine, routePick as routePickEngine,
+  routeReturn as routeReturnEngine, setLicensePlateHold, type EngineResult, type InventoryModel,
 } from "./inventory-engine";
 
 type Guide = { kind: "move" | "fulfill"; active: boolean; step: number; complete: boolean };
 export type DemoState = InventoryModel & {
-  schemaVersion: 2; products: Product[]; locations: Location[]; balances: Balance[];
+  schemaVersion: 3; products: Product[]; locations: Location[]; balances: Balance[];
   movements: Movement[]; licensePlates: LicensePlate[]; trailers: Trailer[]; orders: Order[];
   purchaseOrders: PurchaseOrder[]; tasks: Task[]; exceptions: ExceptionItem[];
-  counts: CycleCount[]; team: TeamMember[]; actingMemberId: string; audit: Audit[];
+  counts: CycleCount[]; routes: MaterialRoute[]; replenishmentOrders: ReplenishmentOrder[];
+  team: TeamMember[]; actingMemberId: string; audit: Audit[];
   cart: { sku: string; qty: number }[]; guide: Guide;
   cms: { announcement: string; heroTitle: string; heroBody: string; published: boolean; nav: Record<string, boolean>; seoTitle: string; seoDescription: string };
 };
@@ -31,12 +33,13 @@ let runtimeCounter = 0;
 const id = (prefix: string) => `${prefix}-${Date.now().toString(36).toUpperCase()}-${++runtimeCounter}`;
 
 export const initialState: DemoState = {
-  schemaVersion: 2,
+  schemaVersion: 3,
   products: clone(products), locations: clone(locations), balances: clone(initialBalances),
   movements: clone(initialMovements), licensePlates: clone(initialLicensePlates),
   trailers: clone(initialTrailers), processedTokens: [], idCounter: 261000,
   orders: clone(initialOrders), purchaseOrders: clone(initialPOs), tasks: clone(initialTasks),
-  exceptions: clone(initialExceptions), counts: clone(initialCounts), team: clone(team),
+  exceptions: clone(initialExceptions), counts: clone(initialCounts), routes: clone(initialRoutes),
+  replenishmentOrders: clone(initialReplenishmentOrders), team: clone(team),
   actingMemberId: "TM-01", audit: clone(initialAudit), cart: [],
   guide: { kind: "move", active: false, step: 0, complete: false },
   cms: {
@@ -71,6 +74,13 @@ type ContextValue = {
   markPacked: (orderId: string) => void; dispatch: (orderId: string) => void;
   submitCount: (countId: string, qty: number) => void; approveCount: (countId: string) => void;
   resolveException: (exceptionId: string, note: string) => void; createPO: (sku: string, qty: number) => void;
+  createReplenishmentOrder: (input: { kind: "Standard" | "Hot Call"; sku: string; source: string; destination: string; qty: number; routeId: string; reason: string }) => ActionResult;
+  assignReplenishmentOrder: (roId: string, assignee: string) => ActionResult;
+  pickReplenishmentOrder: (roId: string, sourceScan: string, skuScan: string, qty: number) => ActionResult;
+  dropReplenishmentOrder: (roId: string, destinationScan: string, qty: number) => ActionResult;
+  cancelReplenishmentOrder: (roId: string, reason: string) => ActionResult;
+  authorizeReplenishmentOverride: (roId: string, reason: string) => ActionResult;
+  updateException: (exceptionId: string, patch: { status?: ExceptionItem["status"]; owner?: string; note?: string }) => ActionResult;
   setActor: (id: string) => void; updatePermissions: (memberId: string, area: string, enabled: boolean) => void;
   updateLocation: (action: "add" | "toggle", payload: { id: string; zone?: string }) => ActionResult;
   updateProduct: (sku: string, patch: Partial<Product>) => void;
@@ -79,7 +89,7 @@ type ContextValue = {
 };
 
 const Context = createContext<ContextValue | null>(null);
-const storageKey = "northline-supply-demo-v2";
+const storageKey = "northline-supply-demo-v3";
 
 export function DemoProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<DemoState>(() => clone(initialState));
@@ -89,7 +99,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     // Session hydration is intentionally client-only; every browser tab owns an isolated demo copy.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    try { const raw = sessionStorage.getItem(storageKey); if (raw) { const parsed = JSON.parse(raw); if (parsed.schemaVersion === 2) setState(parsed); } } catch {}
+    try { const raw = sessionStorage.getItem(storageKey); if (raw) { const parsed = JSON.parse(raw); if (parsed.schemaVersion === 3) setState(parsed); } } catch {}
     setReady(true);
   }, []);
   useEffect(() => { if (ready) try { sessionStorage.setItem(storageKey, JSON.stringify(state)); } catch {} }, [state, ready]);
@@ -240,7 +250,74 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     const result = adjustInventory(state, { sku: count.sku, locationId: count.locationId, delta: count.counted - bucket.onHand, actor: actor.name, reason: "Approved cycle-count variance", reference: count.id, token: `count:${count.id}:approval`, authorized: true }); if (!result.ok || !result.model) return notify(result.message);
     const draft = result.model as DemoState; draft.counts.find((item) => item.id === countId)!.status = "Approved"; audit(draft, "Cycle count", "Approved inventory correction", count.id, `${bucket.onHand} → ${count.counted}`); setState(draft); notify("Variance approved and append-only adjustment posted.");
   };
-  const resolveException = (exceptionId: string, note: string) => { if (!allowed("Operations", "Edit") && !allowed("Inventory", "Edit")) return notify("This role cannot resolve exceptions."); if (!note.trim()) return notify("Add a resolution note before closing this exception."); mutate((draft) => { const exception = draft.exceptions.find((item) => item.id === exceptionId)!; exception.status = "Resolved"; exception.resolution = note; audit(draft, "Exceptions", "Resolved operational exception", exceptionId, note); }, "Exception resolved with an audit note."); };
+  const resolveException = (exceptionId: string, note: string) => { if (!allowed("Operations", "Edit") && !allowed("Inventory", "Edit")) return notify("This role cannot resolve exceptions."); if (!note.trim()) return notify("Add a resolution note before closing this exception."); mutate((draft) => { const exception = draft.exceptions.find((item) => item.id === exceptionId)!; exception.status = "Resolved"; exception.resolution = note; exception.history = [...(exception.history ?? []), { at: now(), actor: actor.name, action: "Resolved", note }]; audit(draft, "Exceptions", "Resolved operational exception", exceptionId, note); }, "Exception resolved with an audit note."); };
+
+  const createReplenishmentOrder = (input: { kind: "Standard" | "Hot Call"; sku: string; source: string; destination: string; qty: number; routeId: string; reason: string }): ActionResult => {
+    if (!allowed("Operations", "Edit") && !allowed("Inventory", "Edit")) return { ok: false, message: "This role cannot create replenishment orders." };
+    const product = state.products.find((item) => item.sku === input.sku); const source = state.balances.find((item) => item.sku === input.sku && item.locationId === input.source); const destination = state.locations.find((item) => item.id === input.destination); const route = state.routes.find((item) => item.id === input.routeId && item.status === "Active");
+    if (!product || !source || !destination?.active || !route) return { ok: false, message: "Choose a valid SKU, source, destination, and active route." };
+    if (!Number.isFinite(input.qty) || input.qty <= 0) return { ok: false, message: "Requested quantity must be greater than zero." };
+    if (availableQuantity(source) < input.qty) return { ok: false, message: `Only ${availableQuantity(source)} units are available at ${input.source}.` };
+    if (input.kind === "Standard" && state.replenishmentOrders.some((item) => !["Completed", "Cancelled"].includes(item.status) && item.sku === input.sku && item.destinationLocation === input.destination)) return { ok: false, message: "An active standard RO already covers this SKU and destination." };
+    const ref = `RO-${String(26020 + state.replenishmentOrders.length)}`;
+    mutate((draft) => {
+      draft.replenishmentOrders.unshift({ id: ref, kind: input.kind, status: "Open", sku: input.sku, sourceLocation: input.source, destinationLocation: input.destination, requestedQty: input.qty, pickedQty: 0, droppedQty: 0, routeId: input.routeId, priority: input.kind === "Hot Call" ? "Critical" : "Normal", createdAt: now(), dueAt: input.kind === "Hot Call" ? "Next route" : "Today", requestedBy: actor.name, assignedTo: "Unassigned", reason: input.reason });
+      draft.tasks.unshift({ id: id("TSK"), type: input.kind === "Hot Call" ? "Hot Call" : "Replenish", title: `${input.kind}: ${input.sku} to ${input.destination}`, status: "Open", priority: input.kind === "Hot Call" ? "Critical" : "Normal", assignee: "Unassigned", due: input.kind === "Hot Call" ? "ASAP" : "Today", related: ref, sku: input.sku, source: input.source, destination: input.destination, qty: input.qty });
+      audit(draft, "Replenishment", `Created ${input.kind} RO`, ref, `${input.qty} ${product.unit} ${input.sku}: ${input.source} → ${input.destination} on ${input.routeId}`);
+    }, `${input.kind} ${ref} created and added to the route queue.`);
+    return { ok: true, message: `${ref} created.` };
+  };
+
+  const assignReplenishmentOrder = (roId: string, assignee: string): ActionResult => {
+    if (!allowed("Operations", "Edit")) return { ok: false, message: "Route assignment requires operations edit access." };
+    const ro = state.replenishmentOrders.find((item) => item.id === roId); if (!ro || ["Completed", "Cancelled"].includes(ro.status)) return { ok: false, message: "That RO is no longer assignable." };
+    mutate((draft) => { const target = draft.replenishmentOrders.find((item) => item.id === roId)!; target.assignedTo = assignee; target.status = "Assigned"; const task = draft.tasks.find((item) => item.related === roId); if (task) { task.assignee = assignee; task.status = "Open"; } audit(draft, "Replenishment", "Assigned route order", roId, `${assignee} · ${target.routeId}`); }, `${roId} assigned to ${assignee}.`);
+    return { ok: true, message: `${roId} assigned.` };
+  };
+
+  const pickReplenishmentOrder = (roId: string, sourceScan: string, skuScan: string, qty: number): ActionResult => {
+    if (!allowed("Fulfillment", "Edit") && !allowed("Inventory", "Edit") && !allowed("Operations", "Edit")) return { ok: false, message: "This role cannot pick route material." };
+    const ro = state.replenishmentOrders.find((item) => item.id === roId); if (!ro || ["Completed", "Cancelled"].includes(ro.status)) return { ok: false, message: "That replenishment order is not available to pick." };
+    if (sourceScan !== ro.sourceLocation) return { ok: false, message: `Source mismatch. Scan ${ro.sourceLocation}.` }; if (skuScan !== ro.sku) return { ok: false, message: `Item mismatch. Scan ${ro.sku}.` };
+    const remaining = ro.requestedQty - ro.pickedQty; if (qty <= 0 || qty > remaining) return { ok: false, message: `Pick between 1 and ${remaining}.` };
+    const route = state.routes.find((item) => item.id === ro.routeId)!;
+    const result = routePickEngine(state, { sku: ro.sku, source: ro.sourceLocation, custodyLocation: route.custodyLocation, quantity: qty, actor: actor.name, reason: `${ro.kind} route pick`, reference: ro.id, token: `ro-pick:${ro.id}:${ro.pickedQty + qty}`, authorized: true });
+    if (!result.ok || !result.model) { notify(result.message); return { ok: false, message: result.message }; }
+    const draft = result.model as DemoState; const target = draft.replenishmentOrders.find((item) => item.id === roId)!; target.pickedQty += qty; target.status = "In custody"; const task = draft.tasks.find((item) => item.related === roId); if (task) task.status = "In progress"; audit(draft, "Replenishment", "Route pick confirmed", roId, `${qty} ${ro.sku} scanned from ${sourceScan} into ${route.custodyLocation}`); setState(draft); notify(`${qty} ${ro.sku} picked into route custody.`); return { ok: true, message: "Route pick posted.", movementId: result.transactionId };
+  };
+
+  const dropReplenishmentOrder = (roId: string, destinationScan: string, qty: number): ActionResult => {
+    if (!allowed("Fulfillment", "Edit") && !allowed("Inventory", "Edit") && !allowed("Operations", "Edit")) return { ok: false, message: "This role cannot drop route material." };
+    const ro = state.replenishmentOrders.find((item) => item.id === roId); if (!ro || ["Completed", "Cancelled"].includes(ro.status)) return { ok: false, message: "That replenishment order is not available to drop." };
+    if (destinationScan !== ro.destinationLocation) return { ok: false, message: `Destination mismatch. Scan ${ro.destinationLocation}.` };
+    const remaining = ro.pickedQty - ro.droppedQty; if (qty <= 0 || qty > remaining) return { ok: false, message: `Drop between 1 and ${remaining} currently in custody.` };
+    const route = state.routes.find((item) => item.id === ro.routeId)!; const override = !!ro.authorizedOverride;
+    const result = routeDropEngine(state, { sku: ro.sku, custodyLocation: route.custodyLocation, destination: ro.destinationLocation, quantity: qty, actor: actor.name, reason: override ? `Authorized override: ${ro.authorizedOverride!.reason}` : `${ro.kind} route drop`, reference: ro.id, token: `ro-drop:${ro.id}:${ro.droppedQty + qty}`, authorized: true, overrideCompatibility: override });
+    if (!result.ok || !result.model) {
+      mutate((draft) => { const target = draft.replenishmentOrders.find((item) => item.id === roId); if (target) target.status = "Blocked"; if (!draft.exceptions.some((item) => item.relatedRecord === roId && item.status !== "Resolved")) draft.exceptions.unshift({ id: id("EX"), type: "Route drop blocked", severity: "High", status: "Open", owner: "Rina Patel", sku: ro.sku, location: ro.destinationLocation, relatedRecord: roId, nextAction: "Verify destination or authorize a documented compatibility override", notes: result.message, history: [{ at: now(), actor: actor.name, action: "Drop blocked", note: result.message }] }); audit(draft, "Replenishment", "Blocked route drop", roId, result.message); }, result.message); return { ok: false, message: result.message };
+    }
+    const draft = result.model as DemoState; const target = draft.replenishmentOrders.find((item) => item.id === roId)!; target.droppedQty += qty; const custodyRemaining = target.pickedQty - target.droppedQty; target.status = target.droppedQty === target.requestedQty ? "Completed" : custodyRemaining > 0 ? "In custody" : target.assignedTo === "Unassigned" ? "Open" : "Assigned"; if (target.status === "Completed") target.completedAt = now(); const task = draft.tasks.find((item) => item.related === roId); if (task && target.status === "Completed") { task.status = "Complete"; task.completedAt = now(); } else if (task) task.status = target.status === "Open" ? "Open" : "In progress"; const linked = draft.exceptions.find((item) => item.relatedRecord === roId && item.status !== "Resolved"); if (linked) { linked.status = "Resolved"; linked.resolution = override ? "Authorized override used for confirmed route drop." : "Destination corrected and route drop confirmed."; linked.history = [...(linked.history ?? []), { at: now(), actor: actor.name, action: "Resolved by drop", note: linked.resolution }]; } audit(draft, "Replenishment", override ? "Completed authorized route drop" : "Route drop confirmed", roId, `${qty} ${ro.sku} from ${route.custodyLocation} to ${ro.destinationLocation}`); setState(draft); notify(`${qty} ${ro.sku} dropped at ${ro.destinationLocation}.`); return { ok: true, message: "Route drop posted.", movementId: result.transactionId };
+  };
+
+  const cancelReplenishmentOrder = (roId: string, reason: string): ActionResult => {
+    if (!allowed("Operations", "Edit")) return { ok: false, message: "Cancellation requires operations edit access." }; if (!reason.trim()) return { ok: false, message: "A cancellation reason is required." };
+    const ro = state.replenishmentOrders.find((item) => item.id === roId); if (!ro || ["Completed", "Cancelled"].includes(ro.status)) return { ok: false, message: "That RO cannot be cancelled." };
+    const custodyQty = ro.pickedQty - ro.droppedQty; let next = clone(state) as DemoState;
+    if (custodyQty > 0) { if (!allowed("Inventory", "Adjust")) return { ok: false, message: "Material is already in route custody. A manager or inventory controller must return and cancel it." }; const route = state.routes.find((item) => item.id === ro.routeId)!; const returned = routeReturnEngine(state, { sku: ro.sku, custodyLocation: route.custodyLocation, destination: ro.sourceLocation, quantity: custodyQty, actor: actor.name, reason: `Cancelled RO return: ${reason}`, reference: ro.id, token: `ro-return:${ro.id}:${custodyQty}`, authorized: true }); if (!returned.ok || !returned.model) return { ok: false, message: returned.message }; next = returned.model as DemoState; }
+    const target = next.replenishmentOrders.find((item) => item.id === roId)!; target.status = "Cancelled"; target.cancelledBy = actor.name; target.cancelledAt = now(); target.cancellationReason = reason; const task = next.tasks.find((item) => item.related === roId); if (task) task.status = "Complete"; audit(next, "Replenishment", custodyQty ? "Cancelled RO and returned custody" : "Cancelled unpicked RO", roId, `${reason}${custodyQty ? ` · ${custodyQty} returned to ${ro.sourceLocation}` : ""}`); setState(next); notify(`${roId} cancelled${custodyQty ? " and custody returned" : ""}.`); return { ok: true, message: `${roId} cancelled.` };
+  };
+
+  const authorizeReplenishmentOverride = (roId: string, reason: string): ActionResult => {
+    if (!allowed("Inventory", "Adjust") || !allowed("Operations", "Edit")) return { ok: false, message: "A manager, inventory controller, or owner must authorize this override." }; if (!reason.trim()) return { ok: false, message: "Document the reason for the override." };
+    const ro = state.replenishmentOrders.find((item) => item.id === roId); if (!ro || ro.status !== "Blocked") return { ok: false, message: "Only a blocked RO can receive an override." };
+    mutate((draft) => { const target = draft.replenishmentOrders.find((item) => item.id === roId)!; target.authorizedOverride = { by: actor.name, at: now(), reason }; target.status = "In custody"; const exception = draft.exceptions.find((item) => item.relatedRecord === roId && item.status !== "Resolved"); if (exception) { exception.status = "Investigating"; exception.nextAction = "Worker must rescan the exact destination and confirm the authorized drop"; exception.history = [...(exception.history ?? []), { at: now(), actor: actor.name, action: "Override authorized", note: reason }]; } audit(draft, "Inventory control", "Authorized route compatibility override", roId, `${reason} · exact destination scan still required`); }, `${roId} override authorized. The worker must rescan and complete the drop.`); return { ok: true, message: "Override authorized." };
+  };
+
+  const updateException = (exceptionId: string, patch: { status?: ExceptionItem["status"]; owner?: string; note?: string }): ActionResult => {
+    if (!allowed("Operations", "Edit") && !allowed("Inventory", "Edit")) return { ok: false, message: "This role cannot manage exceptions." };
+    const exception = state.exceptions.find((item) => item.id === exceptionId); if (!exception) return { ok: false, message: "Exception not found." };
+    mutate((draft) => { const target = draft.exceptions.find((item) => item.id === exceptionId)!; if (patch.status) target.status = patch.status; if (patch.owner) target.owner = patch.owner; if (patch.note?.trim()) { target.history = [...(target.history ?? []), { at: now(), actor: actor.name, action: patch.status ? `Status → ${patch.status}` : "Supervisor note", note: patch.note }]; if (patch.status === "Resolved") target.resolution = patch.note; } audit(draft, "Exceptions", "Updated operational exception", exceptionId, `${patch.status ?? target.status} · ${patch.owner ?? target.owner} · ${patch.note ?? "No note"}`); }, "Exception updated with audit history."); return { ok: true, message: "Exception updated." };
+  };
   const createPO = (sku: string, qty: number) => { if (!allowed("Purchasing", "Create")) return notify("This role cannot create purchase orders."); const product = state.products.find((item) => item.sku === sku); if (!product || qty <= 0) return notify("Choose a valid product and quantity."); mutate((draft) => { const ref = `PO-26${50 + draft.purchaseOrders.length}`; draft.purchaseOrders.unshift({ id: ref, supplierId: product.supplierId, status: "Draft", expectedAt: "2026-10-20", lines: [{ sku, expected: qty, received: 0, damaged: 0 }], postedReceipts: [], approved: false }); audit(draft, "Purchasing", "Created draft purchase order", ref, `${qty} ${product.unit} ${sku}; not sent or paid`); }, "Draft purchase order created. Nothing was sent to a supplier."); };
   const setActor = (memberId: string) => mutate((draft) => { draft.actingMemberId = memberId; }, `Previewing as ${state.team.find((item) => item.id === memberId)?.role}.`);
   const updatePermissions = (memberId: string, area: string, enabled: boolean) => { if (!allowed("All", "Manage access")) return notify("Only the Owner can change permissions."); const member = state.team.find((item) => item.id === memberId); if (!member || member.role === "Owner") return notify("The final Owner is protected from permission changes."); mutate((draft) => { const target = draft.team.find((item) => item.id === memberId)!; target.permissions[area] = enabled ? ["View", "Edit"] : []; audit(draft, "Team & Access", "Updated role permissions", target.name, `${area}: ${enabled ? "View + Edit" : "No access"}`); }, "Permissions saved and enforced on actions."); };
@@ -257,9 +334,9 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   const updateCMS = (patch: Partial<DemoState["cms"]>, publish = false) => { if (actor.role !== "Owner") return notify("Only the Owner can publish website content."); mutate((draft) => { Object.assign(draft.cms, patch); if (publish) draft.cms.published = true; audit(draft, "Website CMS", publish ? "Published website content" : "Saved website draft", "Public site", Object.keys(patch).join(", ")); }, publish ? "Website changes published in this session." : "Draft saved in this session."); };
   const startGuide = (kind: Guide["kind"]) => mutate((draft) => { draft.guide = { kind, active: true, step: 0, complete: false }; }, kind === "move" ? "Scan & Move guide started." : "Receive to Fulfill guide started.");
   const guideEvent = (event: string) => mutate((draft) => { const guide = draft.guide; if (event === "done") { guide.complete = false; guide.active = false; guide.step = 0; return; } if (!guide.active) return; const sequence = guide.kind === "move" ? ["enter-floor", "open-move", "scan-lp", "scan-destination", "confirm", "open-admin", "find-movement", "review-balances"] : ["open-po", "receive", "discrepancy", "putaway", "open-order", "allocate", "pick", "pack", "dispatch", "tracking"]; if (sequence[guide.step] === event) { guide.step += 1; if (guide.step >= sequence.length) { guide.complete = true; guide.active = false; } } });
-  const reset = () => { const next = clone(initialState); setState(next); try { sessionStorage.removeItem(storageKey); sessionStorage.setItem(storageKey, JSON.stringify(next)); } catch {} notify("Demo reset: LPs, buckets, trailers, orders, permissions, audit, and guided progress restored."); };
+  const reset = () => { const next = clone(initialState); setState(next); try { sessionStorage.removeItem(storageKey); sessionStorage.setItem(storageKey, JSON.stringify(next)); } catch {} notify("Demo reset: LPs, buckets, routes, replenishment orders, trailers, permissions, exceptions, and audit restored."); };
 
-  return <Context.Provider value={{ state, actor, toast, clearToast: () => setToast(""), reset, allowed, balanceFor, available, reconciliation: reconcileInventory(state), addCart, removeCart, submitOrder, allocateOrder, moveStock, moveLicensePlate, partialMoveLicensePlate, createLP, holdLP, adjustBucket, loadTrailer, dispatchTrailer, receiveTrailer, receivePO, completePutaway, pickLine, markPacked, dispatch, submitCount, approveCount, resolveException, createPO, setActor, updatePermissions, updateLocation, updateProduct, updateCMS, startGuide, guideEvent }}>{ready ? children : <div className="loading">Loading NORTHLINE records…</div>}</Context.Provider>;
+  return <Context.Provider value={{ state, actor, toast, clearToast: () => setToast(""), reset, allowed, balanceFor, available, reconciliation: reconcileInventory(state), addCart, removeCart, submitOrder, allocateOrder, moveStock, moveLicensePlate, partialMoveLicensePlate, createLP, holdLP, adjustBucket, loadTrailer, dispatchTrailer, receiveTrailer, receivePO, completePutaway, pickLine, markPacked, dispatch, submitCount, approveCount, resolveException, createPO, createReplenishmentOrder, assignReplenishmentOrder, pickReplenishmentOrder, dropReplenishmentOrder, cancelReplenishmentOrder, authorizeReplenishmentOverride, updateException, setActor, updatePermissions, updateLocation, updateProduct, updateCMS, startGuide, guideEvent }}>{ready ? children : <div className="loading">Loading NORTHLINE records…</div>}</Context.Provider>;
 }
 
 export function useDemo() { const context = useContext(Context); if (!context) throw new Error("useDemo requires DemoProvider"); return context; }

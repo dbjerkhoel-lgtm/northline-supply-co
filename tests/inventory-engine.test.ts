@@ -17,6 +17,9 @@ import {
   partialLicensePlateMove,
   receiveTrailer,
   reconcileInventory,
+  routeDrop,
+  routePick,
+  routeReturn,
   setLicensePlateHold,
   type InventoryModel,
 } from "../app/inventory-engine";
@@ -176,4 +179,51 @@ test("reset-style fresh session remains isolated from prior mutations", () => {
   const fresh = base();
   assert.equal(fresh.licensePlates.find((lp) => lp.id === "LP-A-260901")!.locationId, original.licensePlates.find((lp) => lp.id === "LP-A-260901")!.locationId);
   assert.notEqual(fresh.licensePlates.find((lp) => lp.id === "LP-A-260901")!.locationId, moved.model!.licensePlates.find((lp) => lp.id === "LP-A-260901")!.locationId);
+});
+
+test("route pick moves material into custody through the authoritative ledger", () => {
+  const model = base();
+  const before = model.balances.find((row) => row.sku === "NL-PPE-001" && row.locationId === "A-BULK-01")!.onHand;
+  const result = routePick(model, { ...common("ro-pick-1"), reference: "RO-QA-1", sku: "NL-PPE-001", source: "A-BULK-01", custodyLocation: "A-CUST-01", quantity: 10 });
+  assert.equal(result.ok, true, result.message);
+  assert.equal(result.model!.balances.find((row) => row.sku === "NL-PPE-001" && row.locationId === "A-BULK-01")!.onHand, before - 10);
+  const custody = result.model!.balances.find((row) => row.sku === "NL-PPE-001" && row.locationId === "A-CUST-01")!;
+  assert.equal(custody.onHand, 10);
+  assert.equal(custody.picked, 10);
+  assert.equal(result.model!.movements[0].action, "ROUTE_PICK");
+  assert.equal(reconcileInventory(result.model!).ok, true);
+});
+
+test("route drop releases custody into the min/max destination", () => {
+  const picked = routePick(base(), { ...common("ro-pick-2"), reference: "RO-QA-2", sku: "NL-PPE-001", source: "A-BULK-01", custodyLocation: "A-CUST-01", quantity: 8 });
+  const beforeDestination = picked.model!.balances.find((row) => row.sku === "NL-PPE-001" && row.locationId === "A-A01-R01-L01")!.onHand;
+  const dropped = routeDrop(picked.model!, { ...common("ro-drop-2"), reference: "RO-QA-2", sku: "NL-PPE-001", custodyLocation: "A-CUST-01", destination: "A-A01-R01-L01", quantity: 8 });
+  assert.equal(dropped.ok, true, dropped.message);
+  assert.equal(dropped.model!.balances.find((row) => row.sku === "NL-PPE-001" && row.locationId === "A-A01-R01-L01")!.onHand, beforeDestination + 8);
+  const custody = dropped.model!.balances.find((row) => row.sku === "NL-PPE-001" && row.locationId === "A-CUST-01")!;
+  assert.equal(custody.onHand, 0);
+  assert.equal(custody.picked, 0);
+  assert.equal(dropped.model!.movements[0].action, "ROUTE_DROP");
+  assert.equal(reconcileInventory(dropped.model!).ok, true);
+});
+
+test("dedicated mismatch is blocked unless an authorized compatibility override is supplied", () => {
+  const picked = routePick(base(), { ...common("ro-pick-3"), reference: "RO-QA-3", sku: "NL-PPE-001", source: "A-BULK-01", custodyLocation: "A-CUST-01", quantity: 4 });
+  const blocked = routeDrop(picked.model!, { ...common("ro-drop-blocked"), reference: "RO-QA-3", sku: "NL-PPE-001", custodyLocation: "A-CUST-01", destination: "A-A01-R01-L02", quantity: 4 });
+  assert.equal(blocked.ok, false);
+  assert.match(blocked.message, /dedicated/i);
+  const overridden = routeDrop(picked.model!, { ...common("ro-drop-override"), reference: "RO-QA-3", sku: "NL-PPE-001", custodyLocation: "A-CUST-01", destination: "A-A01-R01-L02", quantity: 4, overrideCompatibility: true });
+  assert.equal(overridden.ok, true, overridden.message);
+  assert.equal(overridden.model!.movements[0].action, "AUTHORIZED_OVERRIDE");
+});
+
+test("cancel return uses a posted route return and duplicate tokens remain protected", () => {
+  const picked = routePick(base(), { ...common("ro-pick-4"), reference: "RO-QA-4", sku: "NL-PPE-001", source: "A-BULK-01", custodyLocation: "A-CUST-01", quantity: 5 });
+  const returned = routeReturn(picked.model!, { ...common("ro-return-4"), reference: "RO-QA-4", sku: "NL-PPE-001", custodyLocation: "A-CUST-01", destination: "A-BULK-01", quantity: 5 });
+  assert.equal(returned.ok, true, returned.message);
+  assert.equal(returned.model!.movements[0].action, "ROUTE_RETURN");
+  const duplicate = routeReturn(returned.model!, { ...common("ro-return-4"), reference: "RO-QA-4", sku: "NL-PPE-001", custodyLocation: "A-CUST-01", destination: "A-BULK-01", quantity: 5 });
+  assert.equal(duplicate.ok, false);
+  assert.match(duplicate.message, /already processed/i);
+  assert.equal(reconcileInventory(returned.model!).ok, true);
 });

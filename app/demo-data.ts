@@ -4,7 +4,7 @@ export type Product={id:string;sku:string;name:string;category:Category;descript
 export type Location={id:string;warehouse:"Warehouse A"|"Warehouse B";zone:string;label:string;active:boolean;type:string;purpose:"Dedicated"|"General";assignedSku?:string;packaging?:"Each"|"Box"|"Case"|"Pack"|"Pallet";floorPositions:number;stackHeight:number;palletCapacity:number;operationalMin:number;maxQuantity:number;replenishment:string;route:string;locationKind:"Storage"|"Work"|"Trailer"};
 export type InventoryBucket={sku:string;locationId:string;onHand:number;reserved:number;held:number;picked:number;inTransit:number;lastMovement:string};
 export type Balance=InventoryBucket;
-export type MovementAction="RECEIPT"|"PUTAWAY"|"FULL_LP_MOVE"|"PARTIAL_LP_MOVE"|"LP_CREATED"|"TRANSFER"|"PICK"|"ADJUSTMENT"|"RETURN"|"HOLD"|"RELEASE"|"CYCLE_COUNT"|"TRAILER_LOAD"|"TRAILER_DISPATCH"|"TRAILER_RECEIPT";
+export type MovementAction="RECEIPT"|"PUTAWAY"|"FULL_LP_MOVE"|"PARTIAL_LP_MOVE"|"LP_CREATED"|"TRANSFER"|"PICK"|"ADJUSTMENT"|"RETURN"|"HOLD"|"RELEASE"|"CYCLE_COUNT"|"TRAILER_LOAD"|"TRAILER_DISPATCH"|"TRAILER_RECEIPT"|"ROUTE_PICK"|"ROUTE_DROP"|"ROUTE_RETURN"|"AUTHORIZED_OVERRIDE";
 export type Movement={id:string;at:string;actor:string;sku:string;source:string;destination:string;quantity:number;unit:string;reason:string;reference:string;beforeSource:number;afterSource:number;beforeDestination:number;afterDestination:number;action:MovementAction;lpId?:string;token?:string;relatedRecord?:string};
 export type LicensePlateStatus="Available"|"Held"|"Loaded"|"In transit"|"Received"|"Depleted";
 export type LicensePlateEvent={transactionId:string;at:string;actor:string;action:MovementAction;source:string;destination:string;quantity:number;reason:string;reference:string};
@@ -14,10 +14,14 @@ export type OrderStatus="Quote requested"|"Accepted"|"Allocated"|"Picking"|"Pick
 export type Order={id:string;customerId:string;customerName:string;email:string;createdAt:string;status:OrderStatus;lines:{sku:string;name:string;qty:number;unit:string;price:number;reserved:number;picked:number}[];total:number;tracking:{at:string;label:string}[];packageId?:string;allocationPosted?:boolean};
 export type PurchaseOrder={id:string;supplierId:string;status:"Open"|"Part received"|"Received"|"Draft";expectedAt:string;lines:{sku:string;expected:number;received:number;damaged:number}[];postedReceipts:string[];approved:boolean};
 export type Task={id:string;type:string;title:string;status:"Open"|"In progress"|"Complete"|"Exception";priority:"Low"|"Normal"|"High"|"Critical";assignee:string;due:string;related:string;sku?:string;source?:string;destination?:string;qty?:number;lpId?:string;completedAt?:string};
-export type ExceptionItem={id:string;type:string;severity:"Low"|"Medium"|"High"|"Critical";status:"Open"|"Investigating"|"Resolved";owner:string;sku?:string;location?:string;notes:string;resolution?:string};
+export type ExceptionHistory={at:string;actor:string;action:string;note:string};
+export type ExceptionItem={id:string;type:string;severity:"Low"|"Medium"|"High"|"Critical";status:"Open"|"Investigating"|"Resolved";owner:string;sku?:string;location?:string;relatedRecord?:string;nextAction?:string;notes:string;resolution?:string;history?:ExceptionHistory[]};
 export type Audit={id:string;at:string;actor:string;area:string;action:string;record:string;detail:string};
 export type TeamMember={id:string;name:string;role:"Owner"|"Warehouse Manager"|"Inventory Controller"|"Receiver"|"Picker/Packer"|"Viewer";status:"Active"|"Invited";permissions:Record<string,string[]>};
 export type CycleCount={id:string;locationId:string;sku:string;expected:number;counted?:number;variance?:number;status:"Open"|"Recount"|"Pending approval"|"Approved";assignee:string};
+export type MaterialRoute={id:string;name:string;warehouse:"Warehouse A"|"Warehouse B";status:"Active"|"Paused";custodyLocation:string;stops:string[]};
+export type ReplenishmentOrderStatus="Open"|"Assigned"|"Picking"|"In custody"|"Blocked"|"Completed"|"Cancelled";
+export type ReplenishmentOrder={id:string;kind:"Standard"|"Hot Call";status:ReplenishmentOrderStatus;sku:string;sourceLocation:string;destinationLocation:string;requestedQty:number;pickedQty:number;droppedQty:number;routeId:string;priority:"Normal"|"High"|"Critical";createdAt:string;dueAt:string;requestedBy:string;assignedTo:string;reason:string;authorizedOverride?:{by:string;at:string;reason:string};cancelledBy?:string;cancelledAt?:string;cancellationReason?:string;completedAt?:string};
 
 const categorySeeds:Record<Category,{code:string;unit:Product["unit"];supplier:string;storage:string;items:string[]}>= {
  "Safety & PPE":{code:"PPE",unit:"Case",supplier:"SUP-01",storage:"Dry, ambient",items:["Nitrile Work Gloves — M","Nitrile Work Gloves — L","ANSI Safety Glasses","High-Visibility Vest — M","High-Visibility Vest — L","Foam Earplug Dispenser","N95 Dust Mask Pack","Hard Hat — White","Hard Hat — Yellow","Cut-Resistant Gloves","Face Shield Assembly","First Aid Refill Kit"]},
@@ -39,12 +43,14 @@ export const products:Product[]=Object.entries(categorySeeds).flatMap(([category
  packaging:{piecesPerBox:seed.unit==="Each"?1:12+(i%4)*6,boxesPerPallet:24+(i%3)*12,piecesPerPallet:(seed.unit==="Each"?1:12+(i%4)*6)*(24+(i%3)*12)}
 })));
 
-const loc=(id:string,warehouse:Location["warehouse"],zone:string,label:string,type:string,active=true,purpose:Location["purpose"]="Dedicated",assignedSku?:string):Location=>({id,warehouse,zone,label,type,active,purpose,assignedSku,packaging:purpose==="Dedicated"?"Pallet":undefined,floorPositions:type==="Bulk"?6:type==="Trailer"?12:2,stackHeight:type==="Bulk"?3:type==="Trailer"?1:2,palletCapacity:type==="Bulk"?18:type==="Trailer"?12:4,operationalMin:purpose==="Dedicated"?8:0,maxQuantity:type==="Bulk"?864:type==="Trailer"?576:192,replenishment:purpose==="Dedicated"?"Min/max from reserve":"By task or route",route:warehouse==="Warehouse A"?"A-PRIMARY":"B-SATELLITE",locationKind:type==="Trailer"?"Trailer":["Receiving","Hold","Staging","Packing","Dispatch"].includes(type)?"Work":"Storage"});
+const loc=(id:string,warehouse:Location["warehouse"],zone:string,label:string,type:string,active=true,purpose:Location["purpose"]="Dedicated",assignedSku?:string):Location=>({id,warehouse,zone,label,type,active,purpose,assignedSku,packaging:purpose==="Dedicated"?products.find(p=>p.sku===assignedSku)?.unit:undefined,floorPositions:type==="Bulk"?6:type==="Trailer"?12:2,stackHeight:type==="Bulk"?3:type==="Trailer"?1:2,palletCapacity:type==="Bulk"?18:type==="Trailer"?12:4,operationalMin:purpose==="Dedicated"?12:0,maxQuantity:type==="Bulk"?864:type==="Trailer"?576:type==="Pick face"?48:192,replenishment:purpose==="Dedicated"?"Min/max from reserve":"By task or route",route:warehouse==="Warehouse A"?"A-PRIMARY":"B-SATELLITE",locationKind:type==="Trailer"?"Trailer":["Receiving","Hold","Staging","Packing","Dispatch","Route custody"].includes(type)?"Work":"Storage"});
 export const locations:Location[]=[
  loc("A-RECV-01","Warehouse A","Receiving Dock","Receiving lane 1","Receiving",true,"General"),loc("A-HOLD-01","Warehouse A","Quality Hold","Quality hold cage","Hold",true,"General"),
  ...["A","B","C"].flatMap((a,ai)=>[1,2,3].flatMap(r=>[1,2].map(l=>loc(`A-${a}${String(r).padStart(2,"0")}-R${String(r).padStart(2,"0")}-L0${l}`,"Warehouse A",`Aisle ${a}`,`Aisle ${a} · Bay ${r} · Level ${l}`,ai===2?"Reserve":"Pick face",true,"Dedicated",products[(ai*6+(r-1)*2+l-1)%products.length].sku)))),
  loc("A-BULK-01","Warehouse A","Bulk Storage","Bulk pallet row 1","Bulk",true,"General"),loc("A-PICK-01","Warehouse A","Picking Area","Pick consolidation","Staging",true,"General"),loc("A-PACK-01","Warehouse A","Packing","Packing lane 1","Packing",true,"General"),loc("A-DISP-01","Warehouse A","Dispatch","Dispatch lane 1","Dispatch",true,"General"),
+ loc("A-CUST-01","Warehouse A","Mobile Route","Route A custody cart","Route custody",true,"General"),
  loc("B-RECV-01","Warehouse B","Receiving","Receiving lane 1","Receiving",true,"General"),loc("B-STOR-01","Warehouse B","Storage","Storage row 1","Reserve",true,"General"),loc("B-STOR-02","Warehouse B","Storage","Storage row 2","Reserve",true,"General"),loc("B-STOR-03","Warehouse B","Storage","Storage row 3","Reserve",true,"General"),loc("B-DISP-01","Warehouse B","Dispatch","Dispatch lane 1","Dispatch",true,"General"),loc("B-INACTIVE-01","Warehouse B","Storage","Retired overflow cage","Reserve",false,"General"),
+ loc("B-CUST-01","Warehouse B","Mobile Route","Route B custody cart","Route custody",true,"General"),
  loc("TRL-4407","Warehouse A","Mobile Inventory","Interwarehouse trailer 4407","Trailer",true,"General"),loc("TRL-4412","Warehouse B","Mobile Inventory","Regional trailer 4412","Trailer",true,"General"),
 ];
 
@@ -78,7 +84,18 @@ export const initialTrailers:Trailer[]=[
 initialBalances.push(
  {sku:"NL-PKG-004",locationId:"TRL-4407",onHand:0,reserved:0,held:0,picked:0,inTransit:4,lastMovement:stamp(8,40)},
  {sku:"NL-PPE-003",locationId:"TRL-4407",onHand:0,reserved:0,held:0,picked:0,inTransit:3,lastMovement:stamp(8,40)},
+ {sku:"NL-PPE-001",locationId:"A-BULK-01",onHand:32,reserved:0,held:0,picked:0,inTransit:0,lastMovement:stamp(8,48)},
 );
+
+export const initialRoutes:MaterialRoute[]=[
+ {id:"A-PRIMARY",name:"Warehouse A primary milk run",warehouse:"Warehouse A",status:"Active",custodyLocation:"A-CUST-01",stops:["A-A01-R01-L01","A-A01-R01-L02","A-A02-R02-L01","A-A02-R02-L02","A-PACK-01"]},
+ {id:"B-SATELLITE",name:"Warehouse B satellite route",warehouse:"Warehouse B",status:"Active",custodyLocation:"B-CUST-01",stops:["B-STOR-01","B-STOR-02","B-STOR-03","B-DISP-01"]},
+];
+
+export const initialReplenishmentOrders:ReplenishmentOrder[]=[
+ {id:"RO-26018",kind:"Standard",status:"Assigned",sku:"NL-PPE-001",sourceLocation:"A-BULK-01",destinationLocation:"A-A01-R01-L01",requestedQty:24,pickedQty:0,droppedQty:0,routeId:"A-PRIMARY",priority:"High",createdAt:stamp(8,35),dueAt:"10:30",requestedBy:"Min/Max engine",assignedTo:"Theo Grant",reason:"Pick face is at operational minimum"},
+ {id:"RO-26019",kind:"Hot Call",status:"Open",sku:"NL-PKG-007",sourceLocation:"A-BULK-01",destinationLocation:"A-PACK-01",requestedQty:4,pickedQty:0,droppedQty:0,routeId:"A-PRIMARY",priority:"Critical",createdAt:stamp(9,5),dueAt:"09:35",requestedBy:"Nia Cole",assignedTo:"Unassigned",reason:"Packing lane needs tape for SO-26125"},
+];
 
 export const initialOrders:Order[]=Array.from({length:12},(_,i)=>{
  const c=customers[i%customers.length],p1=products[(i*5)%products.length],p2=products[(i*5+7)%products.length];
@@ -100,7 +117,8 @@ export const initialTasks:Task[]=[
  {id:"TSK-404",type:"Pick order",title:"Pick Oak & Wire order",status:"Open",priority:"Normal",assignee:"Theo Grant",due:"11:30",related:"SO-26131"},
  {id:"TSK-405",type:"Cycle count",title:"Count aisle B pick face",status:"Open",priority:"Normal",assignee:"Avery Moss",due:"13:00",related:"CC-118"},
  {id:"TSK-406",type:"Investigate shortage",title:"Investigate missing tape",status:"Exception",priority:"Critical",assignee:"Rina Patel",due:"09:00",related:"EX-209"},
- {id:"TSK-407",type:"Replenish",title:"Replenish safety glasses",status:"Open",priority:"High",assignee:"Jorge Ruiz",due:"12:30",related:"NL-PPE-003"},
+ {id:"TSK-407",type:"Replenish",title:"Standard route: replenish glove pick face",status:"Open",priority:"High",assignee:"Theo Grant",due:"10:30",related:"RO-26018",sku:"NL-PPE-001",source:"A-BULK-01",destination:"A-A01-R01-L01",qty:24},
+ {id:"TSK-409",type:"Hot Call",title:"Urgent tape to packing lane",status:"Open",priority:"Critical",assignee:"Unassigned",due:"ASAP",related:"RO-26019",sku:"NL-PKG-007",source:"A-BULK-01",destination:"A-PACK-01",qty:4},
  {id:"TSK-408",type:"Pack order",title:"Pack Atlas Interiors",status:"Open",priority:"Normal",assignee:"Nia Cole",due:"14:00",related:"SO-26125"},
 ];
 

@@ -87,19 +87,21 @@ const destinationIssue = (
   sku: string,
   destinationId: string,
   quantity: number,
+  overrideCompatibility = false,
 ) => {
   const location = model.locations.find((item) => item.id === destinationId);
   const product = productFor(model, sku);
   if (!location?.active) return "Destination is invalid or inactive.";
   if (!product) return "The LP product could not be resolved.";
   if (
+    !overrideCompatibility &&
     location.purpose === "Dedicated" &&
     location.assignedSku &&
     location.assignedSku !== sku
   ) {
     return `${location.id} is dedicated to ${location.assignedSku}.`;
   }
-  if (location.packaging && location.purpose === "Dedicated" && location.packaging !== product.unit) {
+  if (!overrideCompatibility && location.packaging && location.purpose === "Dedicated" && location.packaging !== product.unit) {
     return `${location.id} is configured for ${location.packaging} handling units.`;
   }
   const destination = bucketFor(model, sku, destinationId);
@@ -605,6 +607,7 @@ export function postBucketTransfer(
     quantity: number;
     action: MovementAction;
     allowReserved?: boolean;
+    overrideCompatibility?: boolean;
   },
 ): EngineResult {
   const permission = denied(input.authorized, "This role cannot post this inventory transaction.");
@@ -613,11 +616,14 @@ export function postBucketTransfer(
   if (duplicate) return { ok: false, message: duplicate };
   if (!Number.isFinite(input.quantity) || input.quantity <= 0) return { ok: false, message: "Quantity must be greater than zero." };
   const model = clone(current);
-  const issue = destinationIssue(model, input.sku, input.destination, input.quantity);
+  const issue = destinationIssue(model, input.sku, input.destination, input.quantity, input.overrideCompatibility);
   if (issue) return { ok: false, message: issue };
   const source = model.balances.find((item) => item.sku === input.sku && item.locationId === input.source);
   if (!source) return { ok: false, message: "Source stock bucket was not found." };
-  const available = input.allowReserved ? source.onHand - source.held - source.picked : availableQuantity(source);
+  const isCustodyRelease = ["ROUTE_DROP", "ROUTE_RETURN", "AUTHORIZED_OVERRIDE"].includes(input.action);
+  const available = isCustodyRelease
+    ? Math.min(source.onHand, source.picked)
+    : input.allowReserved ? source.onHand - source.held - source.picked : availableQuantity(source);
   if (available < input.quantity) return { ok: false, message: `Only ${Math.max(0, available)} units can be moved.` };
   const destination = bucketFor(model, input.sku, input.destination);
   const beforeSource = source.onHand;
@@ -627,6 +633,10 @@ export function postBucketTransfer(
   if (input.action === "PICK") {
     source.reserved = Math.max(0, source.reserved - input.quantity);
     destination.picked += input.quantity;
+  } else if (input.action === "ROUTE_PICK") {
+    destination.picked += input.quantity;
+  } else if (isCustodyRelease) {
+    source.picked -= input.quantity;
   }
   const at = timestamp(input.at);
   source.lastMovement = destination.lastMovement = at;
@@ -650,6 +660,39 @@ export function postBucketTransfer(
     at,
   });
   return { ok: true, message: "Inventory transaction posted.", model, transactionId };
+}
+
+export function routePick(
+  current: InventoryModel,
+  input: CommonInput & { sku: string; source: string; custodyLocation: string; quantity: number },
+): EngineResult {
+  return postBucketTransfer(current, {
+    ...input,
+    destination: input.custodyLocation,
+    action: "ROUTE_PICK",
+  });
+}
+
+export function routeDrop(
+  current: InventoryModel,
+  input: CommonInput & { sku: string; custodyLocation: string; destination: string; quantity: number; overrideCompatibility?: boolean },
+): EngineResult {
+  return postBucketTransfer(current, {
+    ...input,
+    source: input.custodyLocation,
+    action: input.overrideCompatibility ? "AUTHORIZED_OVERRIDE" : "ROUTE_DROP",
+  });
+}
+
+export function routeReturn(
+  current: InventoryModel,
+  input: CommonInput & { sku: string; custodyLocation: string; destination: string; quantity: number },
+): EngineResult {
+  return postBucketTransfer(current, {
+    ...input,
+    source: input.custodyLocation,
+    action: "ROUTE_RETURN",
+  });
 }
 
 export function receiveExternal(
