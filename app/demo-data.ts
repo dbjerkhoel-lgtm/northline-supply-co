@@ -100,6 +100,10 @@ initialBalances.push(
  {sku:"NL-PPE-003",locationId:"TRL-4407",onHand:0,reserved:0,held:0,picked:0,inTransit:toPieces("NL-PPE-003",3),lastMovement:stamp(8,40)},
  {sku:"NL-PPE-001",locationId:"A-BULK-01",onHand:toPieces("NL-PPE-001",32),reserved:0,held:0,picked:0,inTransit:0,lastMovement:stamp(8,48)},
 );
+initialMovements.unshift(
+ {id:"MV-260819",at:stamp(8,40),actor:"Rina Patel",sku:"NL-PKG-004",source:"TRL-4407",destination:"IN-TRANSIT:Warehouse A",quantity:toPieces("NL-PKG-004",4),unit:"pcs",reason:"Interwarehouse trailer dispatch",reference:"SH-260118",beforeSource:toPieces("NL-PKG-004",4),afterSource:0,beforeDestination:0,afterDestination:toPieces("NL-PKG-004",4),action:"TRAILER_DISPATCH",lpId:"LP-B-260412",token:"seed-dispatch:TR-4407:LP-B-260412",relatedRecord:"TR-4407"},
+ {id:"MV-260820",at:stamp(8,40),actor:"Rina Patel",sku:"NL-PPE-003",source:"TRL-4407",destination:"IN-TRANSIT:Warehouse A",quantity:toPieces("NL-PPE-003",3),unit:"pcs",reason:"Interwarehouse trailer dispatch",reference:"SH-260118",beforeSource:toPieces("NL-PPE-003",3),afterSource:0,beforeDestination:0,afterDestination:toPieces("NL-PPE-003",3),action:"TRAILER_DISPATCH",lpId:"LP-B-260413",token:"seed-dispatch:TR-4407:LP-B-260413",relatedRecord:"TR-4407"},
+);
 
 export const initialRoutes:MaterialRoute[]=[
  {id:"A-PRIMARY",name:"Warehouse A primary milk run",warehouse:"Warehouse A",status:"Active",custodyLocation:"A-CUST-01",stops:["A-A01-R01-L01","A-A01-R01-L02","A-A02-R02-L01","A-A02-R02-L02","A-PACK-01"]},
@@ -109,7 +113,27 @@ export const initialRoutes:MaterialRoute[]=[
 export const initialReplenishmentOrders:ReplenishmentOrder[]=[
  {id:"RO-26018",kind:"Standard",status:"Assigned",sku:"NL-PPE-001",sourceLocation:"A-BULK-01",destinationLocation:"A-A01-R01-L01",requestedQty:120,pickedQty:0,droppedQty:0,routeId:"A-PRIMARY",priority:"High",createdAt:stamp(8,35),dueAt:"10:30",requestedBy:"Min/Max engine",assignedTo:"Theo Grant",reason:"Pick face is at operational minimum"},
  {id:"RO-26019",kind:"Hot Call",status:"Open",sku:"NL-PKG-007",sourceLocation:"A-BULK-01",destinationLocation:"A-PACK-01",requestedQty:48,pickedQty:0,droppedQty:0,routeId:"A-PRIMARY",priority:"Critical",createdAt:stamp(9,5),dueAt:"09:35",requestedBy:"Nia Cole",assignedTo:"Unassigned",reason:"Packing lane needs tape for SO-26125"},
+ {id:"RO-26017",kind:"Standard",status:"Cancelled",sku:"NL-FST-005",sourceLocation:"A-BULK-01",destinationLocation:"A-A02-R02-L01",requestedQty:72,pickedQty:0,droppedQty:0,routeId:"A-PRIMARY",priority:"Normal",createdAt:"2026-10-08T13:10:00.000Z",dueAt:"2026-10-08 16:00",requestedBy:"Min/Max engine",assignedTo:"Theo Grant",reason:"Pick face replenishment request",cancelledBy:"Rina Patel",cancelledAt:"2026-10-08T13:28:00.000Z",cancellationReason:"Count confirmed sufficient stock before pick"},
+ {id:"RO-26016",kind:"Standard",status:"In custody",sku:"NL-PPE-002",sourceLocation:initialBalances.find((row)=>row.sku==="NL-PPE-002")!.locationId,destinationLocation:"A-PACK-01",requestedQty:120,pickedQty:60,droppedQty:36,routeId:"A-PRIMARY",priority:"High",createdAt:"2026-10-08T10:05:00.000Z",dueAt:"2026-10-08 12:00",requestedBy:"Min/Max engine",assignedTo:"Nia Cole",reason:"Morning consumption replenishment",pickedBy:"Nia Cole",pickedAt:"2026-10-08T10:22:00.000Z",droppedBy:"Nia Cole",droppedAt:"2026-10-08T10:41:00.000Z"},
+ {id:"RO-26015",kind:"Standard",status:"Completed",sku:"NL-PKG-007",sourceLocation:pkgBucket.locationId,destinationLocation:"A-PACK-01",requestedQty:48,pickedQty:48,droppedQty:48,routeId:"A-PRIMARY",priority:"Normal",createdAt:"2026-10-08T08:05:00.000Z",dueAt:"2026-10-08 10:00",requestedBy:"Min/Max engine",assignedTo:"Nia Cole",reason:"Packing lane below operational minimum",pickedBy:"Nia Cole",pickedAt:"2026-10-08T08:24:00.000Z",droppedBy:"Nia Cole",droppedAt:"2026-10-08T08:38:00.000Z",completedAt:"2026-10-08T08:38:00.000Z"},
+ {id:"RO-26014",kind:"Hot Call",status:"Blocked",sku:"NL-CON-001",sourceLocation:"A-BULK-01",destinationLocation:"A-C01-R01-L01",requestedQty:24,pickedQty:0,droppedQty:0,routeId:"A-PRIMARY",priority:"Critical",createdAt:"2026-10-08T07:40:00.000Z",dueAt:"2026-10-08 08:00",requestedBy:"Jorge Ruiz",assignedTo:"Nia Cole",reason:"Production cell requested urgent consumables"},
 ];
+
+// Connected historical RO and count-correction activity. These transactions are reflected in the
+// current buckets below so the monitors, route history, Reset Demo, and conservation checks agree.
+const ensureSeedBucket=(sku:string,locationId:string)=>{let bucket=initialBalances.find((row)=>row.sku===sku&&row.locationId===locationId);if(!bucket){bucket={sku,locationId,onHand:0,reserved:0,held:0,picked:0,inTransit:0,lastMovement:"2026-10-08T00:00:00.000Z"};initialBalances.push(bucket);}return bucket;};
+const pkgSource=ensureSeedBucket("NL-PKG-007",pkgBucket.locationId),pkgPacking=ensureSeedBucket("NL-PKG-007","A-PACK-01"),pkgCustody=ensureSeedBucket("NL-PKG-007","A-CUST-01");
+const pkgSourceBefore=pkgSource.onHand;pkgSource.onHand-=48;pkgSource.lastMovement="2026-10-08T08:24:00.000Z";pkgCustody.onHand+=48;pkgCustody.picked+=48;pkgCustody.lastMovement="2026-10-08T08:24:00.000Z";
+initialMovements.unshift({id:"MV-260814",at:"2026-10-08T08:24:00.000Z",actor:"Nia Cole",sku:"NL-PKG-007",source:pkgBucket.locationId,destination:"A-CUST-01",quantity:48,unit:"pcs",reason:"Standard route pick",reference:"RO-26015",beforeSource:pkgSourceBefore,afterSource:pkgSource.onHand,beforeDestination:0,afterDestination:48,action:"ROUTE_PICK",token:"seed-ro-pick:RO-26015",relatedRecord:"RO-26015"});
+pkgCustody.onHand-=48;pkgCustody.picked-=48;pkgPacking.onHand+=48;pkgCustody.lastMovement=pkgPacking.lastMovement="2026-10-08T08:38:00.000Z";
+initialMovements.unshift({id:"MV-260815",at:"2026-10-08T08:38:00.000Z",actor:"Nia Cole",sku:"NL-PKG-007",source:"A-CUST-01",destination:"A-PACK-01",quantity:48,unit:"pcs",reason:"Standard route drop",reference:"RO-26015",beforeSource:48,afterSource:0,beforeDestination:pkgPacking.onHand-48,afterDestination:pkgPacking.onHand,action:"ROUTE_DROP",token:"seed-ro-drop:RO-26015",relatedRecord:"RO-26015"});
+const ppeSourceLocation=initialBalances.find((row)=>row.sku==="NL-PPE-002")!.locationId,ppeSource=ensureSeedBucket("NL-PPE-002",ppeSourceLocation),ppeCustody=ensureSeedBucket("NL-PPE-002","A-CUST-01"),ppeDestination=ensureSeedBucket("NL-PPE-002","A-PACK-01"),ppeSourceBefore=ppeSource.onHand,ppeCustodyBefore=ppeCustody.onHand;
+ppeSource.onHand-=60;ppeCustody.onHand+=60;ppeCustody.picked+=60;ppeSource.lastMovement=ppeCustody.lastMovement="2026-10-08T10:22:00.000Z";
+initialMovements.unshift({id:"MV-260816",at:"2026-10-08T10:22:00.000Z",actor:"Nia Cole",sku:"NL-PPE-002",source:ppeSourceLocation,destination:"A-CUST-01",quantity:60,unit:"pcs",reason:"Standard route pick",reference:"RO-26016",beforeSource:ppeSourceBefore,afterSource:ppeSource.onHand,beforeDestination:ppeCustodyBefore,afterDestination:ppeCustody.onHand,action:"ROUTE_PICK",token:"seed-ro-pick:RO-26016",relatedRecord:"RO-26016"});
+const ppeDestinationBefore=ppeDestination.onHand;ppeCustody.onHand-=36;ppeCustody.picked-=36;ppeDestination.onHand+=36;ppeCustody.lastMovement=ppeDestination.lastMovement="2026-10-08T10:41:00.000Z";
+initialMovements.unshift({id:"MV-260817",at:"2026-10-08T10:41:00.000Z",actor:"Nia Cole",sku:"NL-PPE-002",source:"A-CUST-01",destination:"A-PACK-01",quantity:36,unit:"pcs",reason:"Partial Standard route drop",reference:"RO-26016",beforeSource:ppeCustodyBefore+60,afterSource:ppeCustody.onHand,beforeDestination:ppeDestinationBefore,afterDestination:ppeDestination.onHand,action:"ROUTE_DROP",token:"seed-ro-drop:RO-26016",relatedRecord:"RO-26016"});
+const adjustedBucket=ensureSeedBucket("NL-FST-005",initialBalances.find((row)=>row.sku==="NL-FST-005")!.locationId),adjustmentBefore=adjustedBucket.onHand;adjustedBucket.onHand-=4;adjustedBucket.lastMovement="2026-10-09T08:15:00.000Z";
+initialMovements.unshift({id:"MV-260818",at:"2026-10-09T08:15:00.000Z",actor:"Avery Moss",sku:"NL-FST-005",source:adjustedBucket.locationId,destination:adjustedBucket.locationId,quantity:4,unit:"pcs",reason:"Approved recount: four pieces not physically present",reference:"CC-117",beforeSource:adjustmentBefore,afterSource:adjustedBucket.onHand,beforeDestination:adjustmentBefore,afterDestination:adjustedBucket.onHand,action:"ADJUSTMENT",token:"seed-adjust:CC-117",relatedRecord:"CC-117"});
 
 export const initialOrders:Order[]=Array.from({length:12},(_,i)=>{
  const c=customers[i%customers.length],p1=products[(i*5)%products.length],p2=products[(i*5+7)%products.length];
@@ -138,6 +162,7 @@ export const initialTasks:Task[]=[
 ];
 
 export const initialExceptions:ExceptionItem[]=[
+ {id:"EX-210",type:"Route drop blocked",severity:"High",status:"Investigating",owner:"Rina Patel",sku:"NL-CON-001",location:"A-C01-R01-L01",relatedRecord:"RO-26014",nextAction:"Verify dedicated location compatibility before authorizing route work",notes:"Destination configuration did not match the urgent material request.",history:[{at:"2026-10-08T07:46:00.000Z",actor:"Nia Cole",action:"Route exception reported",note:"RO held before material left source; no inventory transaction posted."}]},
  {id:"EX-209",type:"Short pick",severity:"Critical",status:"Investigating",owner:"Rina Patel",sku:"NL-PKG-007",location:"A-B02-R02-L01",notes:"Two cases missing during pick. Verify adjacent bay and receiving."},
  {id:"EX-208",type:"Receiving discrepancy",severity:"Medium",status:"Open",owner:"Maya Chen",sku:"NL-PPE-002",location:"A-HOLD-01",notes:"One case damaged on PO-26041 and moved to hold."},
  {id:"EX-207",type:"Cycle count variance",severity:"High",status:"Open",owner:"Avery Moss",sku:"NL-FST-005",location:"A-A02-R02-L01",notes:"Prior count differed by four boxes; recount required."},
@@ -160,6 +185,11 @@ export const team:TeamMember[]=[
 ];
 
 export const initialAudit:Audit[]=[
+ {id:"AUD-315",at:"2026-10-09T08:15:00.000Z",actor:"Avery Moss",area:"Inventory control",action:"Approved physical-count adjustment",record:"CC-117",detail:"NL-FST-005 corrected by -4 pcs; original movement history retained."},
+ {id:"AUD-314",at:"2026-10-08T13:28:00.000Z",actor:"Rina Patel",area:"Replenishment",action:"Cancelled unpicked RO",record:"RO-26017",detail:"Count confirmed sufficient stock before pick; no inventory moved."},
+ {id:"AUD-313",at:"2026-10-08T10:41:00.000Z",actor:"Nia Cole",area:"Replenishment",action:"Confirmed partial route drop",record:"RO-26016",detail:"36 of 60 picked pcs dropped; 24 pcs remain in route custody."},
+ {id:"AUD-312",at:"2026-10-08T08:38:00.000Z",actor:"Nia Cole",area:"Replenishment",action:"Completed route order",record:"RO-26015",detail:"48 pcs picked and dropped with authoritative bucket transfers."},
+ {id:"AUD-311",at:"2026-10-08T07:46:00.000Z",actor:"Nia Cole",area:"Replenishment",action:"Blocked route order",record:"RO-26014",detail:"Destination compatibility exception recorded before inventory moved."},
  {id:"AUD-310",at:stamp(9,12),actor:"Nia Cole",area:"Fulfillment",action:"Confirmed pick quantity",record:"SO-26132",detail:"Picked 1 case from A-A01-R01-L01."},
  {id:"AUD-309",at:stamp(8,54),actor:"Rina Patel",area:"Orders",action:"Allocated customer order",record:"SO-26132",detail:"Reserved available stock and generated pick work."},
  {id:"AUD-308",at:stamp(8,31),actor:"Maya Chen",area:"Receiving",action:"Posted partial receipt",record:"PO-26041",detail:"Received 44 cases; 1 case moved to quality hold."},
