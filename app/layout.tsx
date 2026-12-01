@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./floor-remodel.css";
+import "./admin-remodel.css";
+import "./public-remodel.css";
 
 export const metadata: Metadata = {
   title: "NORTHLINE SUPPLY CO. · Inventory. Movement. Control.",

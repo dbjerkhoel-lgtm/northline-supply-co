@@ -1,126 +1,100 @@
 # NORTHLINE SUPPLY CO.
 
-A premium fictional wholesale website and browser-session warehouse operations platform for Hands in the Smoke Interactive Business Demonstration #4. Built with Vinext for Sites hosting.
+**INVENTORY. MOVEMENT. CONTROL.**
 
-## Prerequisites
+NORTHLINE is a fictional wholesale distributor and interactive warehouse operations showcase built by Hands in the Smoke. It is the fourth HITS business demonstration, in the Warehouse & Logistics Systems category. It is not a real company or a paying client implementation.
 
-- Node.js `>=22.13.0`
-- Portable: Windows, macOS, or Linux; no Bash required
-- Managed Linux: managed Linux runtime with Bash, `flock`, `curl`, `sha256sum`, and GNU `timeout`
-- Git is required only for publishing
+Live demonstration: **https://northline-preview.handsinthesmoke.com/**
 
-## Sites Lifecycle
+The storefront, Warehouse Floor, and Operations Command Center share a connected synthetic dataset. Visitors can explore the demonstration without a real administrative account. Changes belong to the browser tab's session; no real orders, payments, emails, purchase orders, or shipments are sent.
 
-The Sites initializer copies the shared starter and selects managed-linux only when `SITES_MANAGED_LINUX_CONTAINER=1`; otherwise it selects portable. It saves the selection only in ignored `.sites-runtime/execution-profile.json`. Both profiles copy/configure first, then use the plugin's separate `install-dependencies.mjs` step to measure installation independently. Edit source under `app/` and follow the Sites skill for installation, preview, builds, and publishing.
+## What the project does
 
-Run `node <plugin-root>/scripts/configure-execution-profile.mjs` only when the profile is unknown for the current checkout and environment. Profile changes do not alter tracked source or require reinstalling otherwise-valid dependencies; restart an existing preview to use the new selection. Do not commit or upload `.sites-runtime/`.
+- Public wholesale storefront with 72 fictional products, category browsing, search, quote building, and order tracking.
+- Warehouse Floor with My Route Pick/Drop, material discovery, full and partial LP moves, trailer moves, LP creation, and permission-controlled physical adjustments.
+- Dock Monitor with trailer check-in, manifests, partial/full unloading, loading, live dwell, and departure confirmation.
+- An authoritative inventory engine using SKU/location buckets for quantities and license plates (LPs) for physical handling units, custody, and parent/child lineage.
+- Standard replenishment orders (ROs), Min/Max suggestions, Hot Calls, assignments, cancellations, exceptions, and authorized overrides.
+- Operational monitors for inventory, ROs, demand adjustments, and warehouse health, with history, filtering, sorting, print layouts, and CSV exports.
+- Management views for material risks, supplier shipments, performance, employee activity, shift pass-down, downtime, and separated actual/estimated operational costs.
+- Synthetic role previews, permission enforcement within demo actions, product/website CMS demonstrations, labels, and Reset Demo.
 
-This starter does not use `wrangler.jsonc`.
+The demo supports camera scanning where the browser supports it and provides manual entry and existing-record suggestions. Camera access is requested only by an explicit scan action.
 
-`install:ci` runs `npm ci` once against the shared lockfile, disables parent-workspace discovery, and includes required dev/optional dependencies despite production/omit settings. Sharp defaults to prebuilt binaries unless explicitly configured otherwise. Do not overlap installers.
+## Current source status
 
-- **Portable:** Preserve host HOME, npm cache, registry, proxy, temporary paths, retry/concurrency settings, and lifecycle-script policy. Use `--prefer-offline --no-audit --no-fund`.
-- **Managed Linux:** Use the existing project-local HOME/cache/tmp setup and Linux install lock, tarball preflight, and timeout. Restore the image-seeded npm cache only when its lockfile hash matches; retain network fallback. Builds keep their existing timeout. These helpers are not invoked by the portable profile.
+This repository includes the local visual/mobile remodel following the last published Sites Version 10. The remodel changes presentation and table-cell labels; it has **not been deployed**. Its 390px/1440px rendered review and before/after screenshots remain pending because browser inspection was unavailable during that pass.
 
-`scripts/sites-env.mjs` preserves the caller's HOME, npm cache, proxy, XDG, and temporary-directory configuration while defaulting Wrangler and Miniflare state to the checkout. If npm reports an unwritable cache, select a writable path with `npm_config_cache` for that install. The `dev` and `start` scripts also keep Wrangler logs inside the checkout. Generated `.sites-runtime/` and `.wrangler/` directories are disposable and ignored by Git.
+The existing behavioral issues discovered during that work were documented rather than silently fixed. They include blank legacy More Tools workspaces, repeated legitimate Bulk Move rejection, an LP/bucket discrepancy after a physical adjustment, and inconsistent elapsed-time clocks. See the [local remodel report and bug log](artifacts/northline-remodel/review.html) for evidence and proposed fixes awaiting owner decisions. The demonstration should not be described as production warehouse software.
 
-On portable, `npm run dev` uses `vinext dev` with HMR, starting at port 5173. Vinext records the running server in ignored `.vinext/` state, rejects an ordinary duplicate launch, and recovers stale state after a stopped process; exactly simultaneous starts can race. Pass `--port <port>` or `--hostname <host>` after `npm run dev --` when needed; keep portable previews on loopback.
+## Technology
 
-For browser QA on managed Linux, use `sites-preview start`. The project's dev script runs Vite and accepts the supervisor's `--host 0.0.0.0 --port 4173 --strictPort` arguments. The internal browser uses `http://terminal.local:4173/`; it is not a user-facing URL. The supervisor owns the preview lifecycle. The ignored local profile survives the supervisor's cleared process environment.
+- TypeScript, React 19, and Next.js-compatible App Router components.
+- Vinext and Vite for local development and builds.
+- ChatGPT Sites hosting with a Cloudflare Worker deployment target.
+- CSS presentation layers and Lucide icons; existing local fictional warehouse imagery.
+- Node's test runner through `tsx`, TypeScript, and ESLint for checks.
+- Optional Drizzle/Cloudflare D1 scaffolding is included, but the current hosting manifest has **no D1 or R2 binding**. Operational demo state uses `sessionStorage`.
 
-The portable profile simulates ChatGPT sign-in only for loopback development requests. Visit `/signin-with-chatgpt?return_to=/` to sign in as `local_seedy` (`seedy@sites.test`, display name `Seedy`) and `/signout-with-chatgpt?return_to=/` to sign out. The development cookie preserves that identity across server restarts. Mock auth is disabled in the managed-linux profile and is not included in production builds; hosted authentication remains dispatch-owned.
+The public custom hostname and the original Sites hostname serve the existing hosted project. This GitHub repository backs up and versions the source; pushing to GitHub does not deploy the Site.
 
-The Worker uses `vinext/server/fetch-handler`, including Vinext's config-aware image handling. After building, `npm start` runs that Worker locally through Wrangler on `127.0.0.1`, sharing `.wrangler/state` with dev preview and local D1 migrations; it does not deploy the site or simulate sign-in. Use the URL printed by the server. Pass `npm start -- --port <port>` to select a different built-preview port.
+## Run locally
 
-Local previews use Miniflare's placeholder `Request.cf` metadata without a network lookup. Set `CLOUDFLARE_CF_FETCH_ENABLED=true` to opt into fetching preview metadata; this setting does not change hosted request metadata.
-
-Local tool usage metrics are disabled by default. Set `WRANGLER_SEND_METRICS=true` to opt in.
-
-## Included Shape
-
-- edit site code under `app/`
-- `app/chatgpt-auth.ts` provides optional dispatch-owned ChatGPT sign-in helpers
-- `.openai/hosting.json` declares optional Sites D1 and R2 bindings
-- `vite.config.ts` simulates declared bindings for local development
-- `db/index.ts` reads the D1 binding from the Cloudflare Worker environment
-- `db/schema.ts` starts intentionally empty
-- `@cloudflare/workers-types` provides Worker types; `cloudflare-env.d.ts` declares optional `DB`/`BUCKET` bindings—update these declarations if binding names change
-- `examples/d1/` contains an optional D1 example surface
-- `drizzle.config.ts` supports local migration generation when needed
-
-## Workspace Auth Headers
-
-Signed-in visitors receive both `oai-authenticated-user-id` and `oai-authenticated-user-email`. Private Sites require every visitor to sign in; public Sites may also have anonymous visitors, for whom neither header is present.
-
-The user ID is stable for the same user on the same Site and different across Sites. Use it as the durable user key; use email and name for display or contact purposes.
-
-SIWC-authenticated workspace sites may also receive `oai-authenticated-user-full-name` when the user's SIWC profile has a non-empty `name` claim. The full-name value is percent-encoded UTF-8 and is accompanied by `oai-authenticated-user-full-name-encoding: percent-encoded-utf-8`.
-
-Treat the full name as optional and fall back to email when it is absent:
-
-```tsx
-import { headers } from "next/headers";
-
-export default async function Home() {
-  const requestHeaders = await headers();
-  const userId = requestHeaders.get("oai-authenticated-user-id");
-  const email = requestHeaders.get("oai-authenticated-user-email");
-  const encodedFullName = requestHeaders.get("oai-authenticated-user-full-name");
-  const fullName =
-    encodedFullName &&
-    requestHeaders.get("oai-authenticated-user-full-name-encoding") ===
-      "percent-encoded-utf-8"
-      ? decodeURIComponent(encodedFullName)
-      : null;
-
-  const displayName = fullName ?? email;
-  // ...
-}
-```
-
-## Optional Dispatch-Owned ChatGPT Sign-In
-
-Import the ready-to-use helpers from `app/chatgpt-auth.ts` when the site needs optional or required ChatGPT sign-in:
-
-- Use `getChatGPTUser()` for optional signed-in UI.
-- Use the returned `userId` as the stable user key for user-owned records; do not use email as a durable identifier.
-- Use `requireChatGPTUser(returnTo)` for server-rendered pages that should send anonymous visitors through Sign in with ChatGPT.
-- In a Server Component, start sign-in with `<a href={chatGPTSignInPath(returnTo)} target="_top">`. The auth helper module is server-only; do not import it into a Client Component.
-- Do not use `fetch`, XHR, a client-side router, or a framework link that can prefetch the sign-in route. SIWC must start as a top-level navigation.
-- Never request the AuthAPI authorization endpoint directly. The dispatch-owned `/signin-with-chatgpt` route must start the SIWC flow.
-- Use `chatGPTSignOutPath(returnTo)` for browser sign-out links or actions.
-- Pass a same-origin relative `returnTo` path for the destination after sign-in or sign-out. The helper validates and safely encodes it.
-- Mark protected pages with `export const dynamic = "force-dynamic"` because they depend on per-request identity headers.
-
-Dispatch owns `/signin-with-chatgpt`, `/signout-with-chatgpt`, `/callback`, the OAuth cookies, and identity header injection. Do not implement app routes for those reserved paths. Routes that do not import and call the helper remain anonymous-compatible.
-
-SIWC establishes identity only; it does not prove workspace membership. Use the Sites hosting platform's access policy controls for workspace-wide restrictions, or enforce explicit server-side membership or allowlist checks.
-
-Use SIWC for account pages, user-specific dashboards, saved records, and write actions tied to the current ChatGPT user. Leave public content anonymous.
-
-## Local D1 migrations
-
-For a D1-backed local preview, generate SQL with `npm run db:generate`. Build once through the Sites skill's build entrypoint (or `npm run build` for standalone use) to generate `dist/server/wrangler.json`, rebuilding if bindings change. From the project root, apply each pending migration in order:
+Requirements: Node.js **22.13 or later**, npm, and Git.
 
 ```sh
-node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0000_example.sql
+npm ci
+npm run dev
 ```
 
-Replace the filename with the pending migration and `DB` with your D1 binding name if different. Use `.wrangler/state`, not `.wrangler/state/v3`; Wrangler adds the versioned directories. Do not replay migrations already applied locally. This updates only the preview database; publishing applies production migrations separately.
+Open the loopback URL printed by the development server (normally port 5173). To select a port:
 
-## Diagnostic Commands
+```sh
+npm run dev -- --port 31041
+```
 
-- `npm run install:ci`: perform the one locked dependency install
-- `npm run dev`: start the Vite/Vinext development server
-- `npm run build`: build the deployable Sites artifact
-- `npm run start`: preview the built Worker locally with D1/R2 support
-- `npm run db:generate`: generate Drizzle migrations after schema changes
+Use fictional information in the forms. Demo edits live in the current tab's session storage and are not shared with other visitors. Reset Demo restores that tab's connected baseline. Browser storage is scoped to each hostname, so local preview and the public hostnames have separate sessions.
 
-When using the Sites plugin, follow its skill instructions for installation, builds, and publishing. These npm commands remain available for standalone use.
+## Validate and build
 
-The portable build runs Vinext directly without a host `timeout` command. The managed-linux build uses `scripts/build-verified.sh` and its existing `SITES_BUILD_TIMEOUT` setting.
+```sh
+npm test
+npx tsc --noEmit --incremental false
+npm run lint
+npm run build
+```
 
-## Learn More
+Preview the built Worker locally with `npm start`. This does not publish it. For the current presentation-only pass, also run:
 
-- [vinext Documentation](https://github.com/cloudflare/vinext)
-- [Drizzle D1 Guide](https://orm.drizzle.team/docs/get-started/d1-new)
+```sh
+node scripts/verify-presentation-only.mjs
+```
+
+That guard compares protected engine/data/configuration files and the presentation-only JSX changes against the pre-remodel commit. It is specific to the current visual pass; revisit its baseline only with an explicitly approved change of scope.
+
+## Project map
+
+| Path | Purpose |
+| --- | --- |
+| `app/demo-data.ts` | Connected fictional seed records and types |
+| `app/demo-context.tsx` | Per-tab state, demo actions, role checks, and audit integration |
+| `app/inventory-engine.ts` | Authoritative inventory transactions and reconciliation |
+| `app/warehouse-v3.tsx` | Warehouse Floor workspaces |
+| `app/operational-monitors.tsx` | Inventory, RO, adjustment, and health monitors |
+| `app/management-center.tsx` | Supervisor/owner management views |
+| `app/site-app.tsx` | Public storefront, route dispatch, and remaining admin screens |
+| `app/*-remodel.css` | Local visual/mobile presentation changes |
+| `tests/` | Inventory, monitor, and management regression tests |
+| `public/` | Local images and other public assets |
+| `.openai/hosting.json` | Existing Sites identity and optional storage bindings; no secrets |
+| `docs/sites-runtime.md` | Detailed runtime, preview, optional authentication, and build reference |
+
+## Security and maintenance
+
+Keep this repository private. Never commit real customer/client data, credentials, tokens, private keys, local environment files, browser sessions, database dumps, or operational exports. `.gitignore` excludes these common locations and file types, along with dependencies and generated output. Review staged files and Git history before pushing; ignore rules do not remove already tracked material.
+
+The Owner/employee selector is a synthetic role preview for a public demonstration. It is not real authentication and must not be used to protect real business data. Actual Sites administration remains controlled by the hosting account.
+
+Preserve the inventory engine, permissions, configuration, terminology, and workflow behavior during visual work. Log behavioral bugs separately and obtain the owner's ruling before changing them. Website deployment requires separate authorization.
+
+At the end of each completed piece of work, review and validate the changes, commit them, and push to the private GitHub remote. Preserve an accurate record of unfinished verification rather than describing it as passed.

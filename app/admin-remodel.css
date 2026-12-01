@@ -1,0 +1,274 @@
+/* NORTHLINE local presentation remodel. CSS only; business controls remain unchanged. */
+.admin-app {
+  --line: #ced8de;
+  --admin-muted: #526570;
+  background: #edf1f3;
+  grid-template-columns: 224px minmax(0, 1fr);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.admin-app * { min-width: 0; }
+.admin-app > aside { padding: 24px 12px; border-right: 1px solid #31434e; }
+.admin-app > aside > .brand { margin: 0 12px 24px; }
+.admin-app .admin-demo-label { padding: 12px; font-size: 10px; border: 1px solid #35454f; background: #1b2a34; }
+.admin-app .admin-demo-label small { color: #c0cbd1; font-size: 11px; }
+.admin-app > aside nav { margin-bottom: 14px; }
+.admin-app > aside nav > b { color: #a8bac6; font-size: 10px; padding: 10px 12px 6px; }
+.admin-app > aside nav a { min-height: 38px; font-size: 12px; padding: 8px 12px; gap: 9px; color: #c5d2da; }
+.admin-app > aside nav a svg { width: 16px; height: 16px; flex: none; }
+.admin-app > aside nav a.active { background: #304651; color: #fff; border-left-color: #e6a23c; }
+.admin-app .admin-main > header { min-height: 72px; height: auto; padding: 14px 24px; gap: 20px; background: #fbfcfc; }
+.admin-app .admin-main > header b { font-size: 15px; letter-spacing: -.015em; }
+.admin-app .admin-main > header small { font-size: 11px; color: var(--admin-muted); }
+.admin-app .admin-main > header label { font-size: 11px; color: #455a67; }
+.admin-app .admin-main > header select { min-height: 42px; max-width: 100%; font-size: 12px; background: white; border-color: #b4c4ce; border-radius: 4px; }
+.admin-app .admin-main > header > a { font-size: 11px; }
+.admin-app .admin-main > main { padding: 24px; max-width: 1800px; width: 100%; }
+.admin-app :is(button, a, input, select, textarea, summary):focus-visible { outline: 3px solid #b37610; outline-offset: 3px; }
+.admin-app button { font-weight: 750; }
+.admin-app button:disabled { cursor: not-allowed; }
+.admin-app :is(input, select, textarea) { border-color: #aebfc9; border-radius: 4px; color: #162a36; }
+.admin-app :is(input, select, textarea):disabled { color: #586b76; background: #e5ebee; }
+.admin-app :is(.admin-head, .phase2-admin-head) { margin-bottom: 20px; gap: 20px; }
+.admin-app :is(.admin-head, .phase2-admin-head) p { font-size: 11px; color: #47687d; letter-spacing: .1em; }
+.admin-app :is(.admin-head, .phase2-admin-head) h1 { font-size: 31px; line-height: 1.1; letter-spacing: -.035em; margin: 8px 0 10px; }
+.admin-app :is(.admin-head, .phase2-admin-head) span { font-size: 13px; line-height: 1.5; color: #536571; }
+.admin-app :is(.admin-head button, .phase2-admin-head > button, .admin-button) { min-height: 44px; font-size: 11px; border-radius: 4px; }
+
+/* Repeated navigation, table controls and monitor headings. */
+.admin-app :is(.monitor-switcher, .management-switcher) { gap: 0; background: #fff; border: 1px solid #c7d4db; border-radius: 4px; scrollbar-width: thin; }
+.admin-app :is(.monitor-switcher, .management-switcher) a { min-height: 44px; display: flex; align-items: center; justify-content: center; padding: 10px 13px; font-size: 10px; color: #355163; letter-spacing: .04em; border-right: 1px solid #dce4e8; }
+.admin-app :is(.monitor-switcher, .management-switcher) a:hover { color: white; background: #243d4d; }
+.admin-app :is(.monitor-head, .management-head) { padding: 22px 24px; border-left-width: 4px; border-radius: 4px; align-items: center; background: #142936; }
+.admin-app :is(.monitor-head, .management-head) h1 { font-size: 30px; line-height: 1.12; letter-spacing: -.025em; margin-bottom: 10px; }
+.admin-app :is(.monitor-head, .management-head) p { font-size: 10px; letter-spacing: .1em; }
+.admin-app :is(.monitor-head, .management-head) span { font-size: 12px; line-height: 1.55; color: #c6d3dc; }
+.admin-app .monitor-head-actions { flex-shrink: 0; }
+.admin-app .monitor-head-actions > b { font-size: 11px; color: #c1d0d9; }
+.admin-app :is(.monitor-head-actions button, .management-head button, .mgmt-button) { min-height: 44px; font-size: 10px; background: #294351; border-radius: 4px; }
+.admin-app :is(.monitor-toolbar, .health-toolbar, .management-toolbar, .audit-filters) { background: #f8fafb; border-color: #c7d4db; padding: 12px; gap: 10px; margin-block: 12px 0; border-radius: 4px 4px 0 0; }
+.admin-app :is(.monitor-toolbar > label:not(.monitor-search), .audit-filters label) { font-size: 10px; color: #47606f; letter-spacing: .06em; }
+.admin-app :is(.monitor-search input, .management-toolbar input, .admin-toolbar input, .audit-filters input) { min-height: 44px; height: 44px; font-size: 13px; }
+.admin-app :is(.monitor-toolbar select, .management-toolbar select, .audit-filters select) { min-height: 44px; font-size: 12px; background: white; }
+.admin-app :is(.monitor-search, .management-toolbar > label) { border-color: #b6c6cf; border-radius: 4px; }
+.admin-app :is(.monitor-search svg, .management-toolbar svg) { flex: none; width: 18px; height: 18px; }
+.admin-app :is(.monitor-table-wrap, .management-table-wrap, .table-wrap, .phase2-table) { border-color: #c7d4db; border-radius: 0 0 4px 4px; box-shadow: 0 2px 5px #102a3a06; }
+.admin-app :is(.monitor-table, .management-table, .table-wrap table, .phase2-table table) { font-size: 12px; }
+.admin-app :is(.monitor-table th, .management-table th, .table-wrap th, .phase2-table th) { background: #e2eaf0; color: #304b5c; font-size: 10px; padding: 10px 12px; letter-spacing: .035em; }
+.admin-app .monitor-table th { padding: 0; border-right-color: #c1cfd8; border-bottom-color: #b4c5d0; }
+.admin-app .monitor-table th button { min-height: 44px; font-size: 10px; color: #304b5c; padding: 10px 12px; letter-spacing: .035em; }
+.admin-app .monitor-table th button span { color: #6d4a15; }
+.admin-app .monitor-table th button:hover { background: #d1dfe7; }
+.admin-app :is(.monitor-table td, .management-table td, .table-wrap td, .phase2-table td) { height: 44px; font-size: 12px; padding: 9px 12px; border-color: #dce4e8; line-height: 1.4; }
+.admin-app :is(.monitor-table, .management-table, .table-wrap, .phase2-table) td small { font-size: 11px; color: #586c79; line-height: 1.4; }
+.admin-app :is(.monitor-table, .management-table) .number { font-variant-numeric: tabular-nums; font-weight: 750; }
+.admin-app :is(.monitor-status, .risk-severity, .status, .priority, .severity) { font-size: 10px; letter-spacing: .025em; padding: 5px 8px; line-height: 1.4; }
+.admin-app .record-kind { font-size: 10px; }
+.admin-app .monitor-pager { padding: 10px 12px; border-color: #c7d4db; }
+.admin-app .monitor-pager span { font-size: 11px; }
+.admin-app .monitor-pager button { min-height: 44px; font-size: 10px; padding: 0 16px; border-radius: 4px; }
+.admin-app :is(.table-wrap, .phase2-table, .management-table) button { min-height: 36px; font-size: 10px; border-radius: 3px; }
+
+/* Management overview: compact, aligned instruments rather than promotional cards. */
+.admin-app :is(.command-kpis, .kpi-grid) { gap: 10px; margin-top: 12px; }
+.admin-app :is(.command-kpis a, .kpi-grid a) { padding: 16px; border-radius: 4px; border-color: #c7d4db; border-top: 3px solid #456a85; box-shadow: 0 2px 4px #102a3a04; transform: none; }
+.admin-app .command-kpis a { min-height: 130px; }
+.admin-app :is(.command-kpis span, .kpi-grid span) { font-size: 11px; letter-spacing: .035em; color: #536b7a; }
+.admin-app :is(.command-kpis b, .kpi-grid b) { font-size: 32px; letter-spacing: -.04em; line-height: 1.1; margin-block: 10px; font-variant-numeric: tabular-nums; }
+.admin-app :is(.command-kpis small, .kpi-grid small) { font-size: 10px; line-height: 1.4; color: #4f6877; }
+.admin-app :is(.command-grid, .dashboard-grid) { gap: 12px; margin-top: 12px; }
+.admin-app :is(.command-grid > section, .dashboard-grid > section, .performance-grid > section) { padding: 20px; border-radius: 4px; border-color: #c7d4db; }
+.admin-app :is(.command-grid h2, .dashboard-grid h2) { font-size: 19px; letter-spacing: -.02em; }
+.admin-app :is(.command-grid > section > header small, .command-grid > section > header > a) { font-size: 10px; }
+.admin-app :is(.command-risk, .command-hot, .command-grid section > a) { padding: 14px 0; gap: 8px; }
+.admin-app :is(.command-grid b, .command-grid strong, .queue-row b, .movement-row b) { font-size: 13px; }
+.admin-app :is(.command-grid small, .command-grid p, .queue-row small, .movement-row small) { font-size: 12px; color: #586c79; line-height: 1.5; }
+.admin-app .command-row > div > span { font-size: 12px; color: #536b79; line-height: 1.5; }
+.admin-app .command-foot { gap: 10px; margin-top: 12px; }
+.admin-app .command-foot a { min-height: 64px; font-size: 13px; padding: 15px; border-radius: 4px; border-color: #c7d4db; }
+.admin-app .command-foot small { font-size: 11px; }
+.admin-app :is(.metric-definition, .activity-disclaimer, .read-only-note, .safeguard) { font-size: 12px; line-height: 1.5; padding: 16px; border-radius: 4px; }
+.admin-app :is(.metric-definition p, .safeguard p) { font-size: 12px; }
+.admin-app :is(.metric-definition svg, .activity-disclaimer svg, .read-only-note svg) { flex: none; }
+.admin-app :is(.performance-grid h2, .cost-kpis b) { font-size: 30px; letter-spacing: -.035em; }
+.admin-app :is(.performance-grid p, .performance-grid dl, .performance-grid a) { font-size: 12px; }
+.admin-app :is(.performance-grid small, .cost-kpis span, .cost-kpis small, .passdown-auto span, .passdown-auto small) { font-size: 11px; }
+.admin-app :is(.cost-kpis, .performance-grid, .passdown-auto, .passdown-history) { gap: 12px; margin-top: 12px; }
+.admin-app :is(.cost-kpis article, .passdown-auto article, .passdown-history article) { border-radius: 4px; padding: 18px; border-color: #c7d4db; }
+
+/* Location health keeps the established three status colours and N/C semantics. */
+.admin-app .health-legend { gap: 16px; padding: 8px 0 2px; }
+.admin-app .health-legend span { font-size: 10px; color: #435d6c; }
+.admin-app .health-legend i { width: 13px; height: 13px; }
+.admin-app .warehouse-tabs button { min-height: 44px; font-size: 11px; border-radius: 3px; }
+.admin-app .health-grid { gap: 10px; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+.admin-app .health-square { min-height: 160px; padding: 16px; border-radius: 4px; gap: 7px; }
+.admin-app .health-square b { font-size: 15px; }
+.admin-app .health-square :is(span, small) { font-size: 10px; opacity: 1; }
+.admin-app .health-square strong { font-size: 23px; }
+.admin-app .health-square em { font-size: 9px; position: static; justify-self: start; margin-top: 4px; }
+.admin-app :is(.location-health-callout span, .bucket-breakdown > div, .bucket-breakdown small) { font-size: 12px; }
+.admin-app :is(.bucket-breakdown h3, .location-health-callout small) { font-size: 10px; }
+
+/* Investigative panels and existing forms retain every original input and action. */
+.admin-app :is(.monitor-detail, .management-drawer) { width: min(680px, 100%); padding: 24px; background: #f0f4f6; }
+.admin-app :is(.monitor-detail > header, .management-drawer > header) { padding: 18px; background: #142936; border-left: 4px solid #e6a23c; border-radius: 4px; }
+.admin-app :is(.monitor-detail > header h2, .management-drawer > header h2) { font-size: 25px; overflow-wrap: anywhere; }
+.admin-app :is(.monitor-detail > header small, .management-drawer > header small) { font-size: 10px; }
+.admin-app :is(.monitor-detail > header button, .management-drawer > header button) { width: 44px; min-width: 44px; height: 44px; }
+.admin-app :is(.detail-list, .management-drawer > dl, .performance-grid dl, .passdown-history dl) { font-size: 12px; line-height: 1.5; }
+.admin-app :is(.detail-list dd, .management-drawer dd, .passdown-history dd) { overflow-wrap: anywhere; }
+.admin-app :is(.detail-summary small, .detail-summary span) { font-size: 11px; }
+.admin-app .detail-summary strong { font-size: 27px; }
+.admin-app :is(.detail-links a, .management-drawer a) { min-height: 44px; font-size: 11px; border-radius: 4px; }
+.admin-app :is(.monitor-history h3, .management-drawer h3) { font-size: 11px; }
+.admin-app :is(.monitor-history article b, .monitor-history article span, .management-drawer section article b, .management-drawer section article span) { font-size: 12px; line-height: 1.5; }
+.admin-app :is(.monitor-history article small, .management-drawer section article small) { font-size: 11px; color: #536b79; line-height: 1.5; }
+.admin-app :is(.monitor-history article, .management-drawer section article) { padding: 12px 0; }
+.admin-app :is(.management-drawer > label, .management-settings label, .passdown-form label, .phase2-admin-grid > section > label, .exception-workspace label, .cms-grid form > label) { font-size: 12px; gap: 8px; }
+.admin-app :is(.management-drawer input, .management-drawer select, .management-drawer textarea, .management-form input, .management-form select, .management-settings input, .passdown-form input, .passdown-form select, .passdown-form textarea, .phase2-admin-grid input, .phase2-admin-grid select, .phase2-admin-grid textarea) { min-height: 44px; padding: 11px 12px; font-size: 13px; background: white; }
+.admin-app :is(.management-form, .passdown-form, .management-settings, .phase2-admin-grid > section, .exception-workspace > article, .cms-grid form) { border-radius: 4px; border-color: #c7d4db; }
+.admin-app :is(.management-form button, .passdown-form button, .inline-management-action button, .downtime-create button, .exception-actions button) { min-height: 44px; font-size: 11px; padding: 10px 14px; border-radius: 4px; }
+.admin-app :is(.passdown-history p, .passdown-history header span, .passdown-history header small, .downtime-create label, .section-note) { font-size: 12px; line-height: 1.5; }
+.admin-app :is(.location-grid article, .record-grid article, .report-grid article, .team-grid article) { border-radius: 4px; border-color: #c7d4db; padding: 18px; }
+.admin-app :is(.location-grid p, .record-grid p, .report-grid p, .team-grid p, .team-grid label, .location-grid dl, .record-grid dl) { font-size: 12px; color: #536b79; }
+.admin-app :is(.location-grid small, .record-grid small, .report-grid span, .team-grid small, .record-grid summary, .mini-lines, .po-line) { font-size: 11px; line-height: 1.5; }
+.admin-app .record-grid summary { min-height: 44px; display: flex; align-items: center; }
+.admin-app :is(.location-grid button, .record-grid button, .report-grid button, .team-grid button) { min-height: 44px; font-size: 11px; }
+.admin-app .team-grid label { min-height: 44px; display: flex; align-items: center; gap: 8px; }
+.admin-app :is(.team-grid, .cms-grid) input[type=checkbox] { width: 20px; height: 20px; flex: none; accent-color: #456a85; }
+.admin-app :is(.audit-list p, .audit-list small, .audit-list a, .settings-card p) { font-size: 12px; line-height: 1.5; }
+.admin-app .settings-card button { min-height: 44px; font-size: 11px; }
+.admin-app :is(.cms-grid input, .cms-grid textarea) { min-height: 44px; font-size: 13px; max-width: 100%; }
+
+@media (max-width: 1100px) and (min-width: 701px) {
+  .admin-app { grid-template-columns: 190px minmax(0, 1fr); }
+  .admin-app .admin-main > main { padding: 18px; }
+  .admin-app :is(.monitor-toolbar, .monitor-toolbar.compact) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-app .monitor-search { grid-column: 1 / -1; }
+  .admin-app .command-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 700px) {
+  .admin-app { display: block; font-size: 14px; }
+  .admin-app > aside { min-height: auto; padding: 8px 12px; border-right: 0; border-bottom: 1px solid #334a58; }
+  .admin-app > aside nav { flex-wrap: nowrap; gap: 2px; margin-bottom: 4px; overflow-x: auto; scrollbar-width: thin; overscroll-behavior-x: contain; }
+  .admin-app > aside nav a { min-height: 44px; min-width: max-content; flex: 0 0 auto; padding: 8px 12px; font-size: 11px; border-left: 0; border-bottom: 2px solid transparent; }
+  .admin-app > aside nav a.active { border-bottom-color: #e6a23c; }
+  .admin-app > aside nav a svg { width: 16px; height: 16px; }
+  .admin-app .admin-main > header { display: flex; flex-wrap: wrap; gap: 10px; padding: 14px 16px; }
+  .admin-app .admin-main > header > div { width: 100%; }
+  .admin-app .admin-main > header label { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; width: 100%; margin: 0; font-size: 12px; gap: 12px; }
+  .admin-app .admin-main > header select { min-height: 44px; width: 100%; font-size: 16px; }
+  .admin-app .admin-main > main { padding: 16px 12px 28px; }
+  .admin-app :is(.monitor-switcher, .management-switcher) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; margin-inline: 0; margin-bottom: 12px; }
+  .admin-app :is(.monitor-switcher, .management-switcher) a { min-width: 0; white-space: normal; min-height: 44px; font-size: 11px; border-bottom: 1px solid #dce4e8; line-height: 1.3; padding: 10px 7px; }
+  .admin-app :is(.monitor-head, .management-head) { display: grid; padding: 18px 16px; gap: 16px; }
+  .admin-app :is(.monitor-head, .management-head) h1 { font-size: 28px; }
+  .admin-app :is(.monitor-head, .management-head) span { font-size: 13px; }
+  .admin-app :is(.monitor-head, .management-head) p { font-size: 10px; }
+  .admin-app .monitor-head-actions { width: 100%; justify-content: start; }
+  .admin-app .monitor-head-actions > b { width: auto; margin-right: auto; }
+  .admin-app :is(.monitor-head-actions button, .management-head button) { font-size: 11px; padding-inline: 12px; }
+  .admin-app :is(.monitor-toolbar, .monitor-toolbar.compact, .health-toolbar, .audit-filters) { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 12px; gap: 12px 10px; }
+  .admin-app .monitor-search { grid-column: 1 / -1; min-height: 48px; }
+  .admin-app :is(.monitor-search input, .management-toolbar input, .admin-toolbar input, .audit-filters input) { font-size: 16px; width: 100%; }
+  .admin-app :is(.monitor-toolbar select, .management-toolbar select, .audit-filters select) { width: 100%; font-size: 16px; min-height: 44px; }
+  .admin-app .management-toolbar { display: flex; flex-wrap: wrap; }
+  .admin-app .management-toolbar > label { width: 100%; flex: 1 0 100%; }
+  .admin-app .management-toolbar > select { width: 100%; font-size: 16px; }
+  .admin-app .management-toolbar > span { font-size: 11px; }
+  .admin-app :is(.monitor-table-wrap, .management-table-wrap) { max-height: none; overflow: visible; background: transparent; border: 0; box-shadow: none; }
+  .admin-app :is(.monitor-table, .management-table) { min-width: 0; display: block; width: 100%; border: 0; background: transparent; }
+  /* Sort controls remain available on mobile in the table header grid. */
+  .admin-app :is(.monitor-table, .management-table) thead { display: block; padding: 8px; background: #e0e9ee; border: 1px solid #c2d2dc; margin-bottom: 10px; border-radius: 0 0 4px 4px; }
+  .admin-app :is(.monitor-table, .management-table) thead tr { display: flex; flex-wrap: wrap; }
+  .admin-app :is(.monitor-table, .management-table) th { display: block; position: static; flex: 1 1 45%; padding: 6px 8px; border: 0; font-size: 10px; white-space: normal; }
+  .admin-app .monitor-table th { padding: 0; }
+  .admin-app .monitor-table th button { min-height: 44px; white-space: normal; padding: 8px; text-align: left; font-size: 11px; }
+  .admin-app :is(.monitor-table, .management-table) tbody { display: grid; gap: 10px; }
+  .admin-app :is(.monitor-table, .management-table) tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); background: white; border: 1px solid #c8d5dd; border-top: 3px solid #456a85; border-radius: 4px; padding: 8px; }
+  .admin-app :is(.monitor-table, .management-table) tbody tr:nth-child(even) { background: white; }
+  .admin-app :is(.monitor-table, .management-table) td { display: block; padding: 9px 8px; height: auto; max-width: none; border: 0; white-space: normal; text-overflow: clip; overflow: visible; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+  .admin-app :is(.monitor-table, .management-table) td::before { content: attr(data-label); display: block; color: #536e7e; font-size: 10px; font-weight: 750; letter-spacing: .035em; line-height: 1.3; margin-bottom: 5px; text-transform: uppercase; }
+  .admin-app :is(.monitor-table, .management-table) td:first-child { grid-column: 1 / -1; padding-block: 10px 12px; border-bottom: 1px solid #dce5ea; font-size: 15px; font-weight: 750; }
+  .admin-app :is(.monitor-table, .management-table) td.number { text-align: left; }
+  .admin-app :is(.monitor-table, .management-table) td small { font-size: 12px; }
+  .admin-app :is(.monitor-table, .management-table) td button { min-height: 44px; font-size: 12px; width: 100%; }
+  .admin-app :is(.table-wrap, .phase2-table) { max-height: none; overflow: visible; background: transparent; border: 0; box-shadow: none; }
+  .admin-app :is(.table-wrap table, .phase2-table table) { min-width: 0; display: block; width: 100%; border: 0; background: transparent; }
+  .admin-app :is(.table-wrap table, .phase2-table table) thead { display: block; padding: 8px; background: #e0e9ee; border: 1px solid #c2d2dc; margin-bottom: 10px; border-radius: 0 0 4px 4px; }
+  .admin-app :is(.table-wrap table, .phase2-table table) thead tr { display: flex; flex-wrap: wrap; }
+  .admin-app :is(.table-wrap table, .phase2-table table) th { display: block; position: static; flex: 1 1 45%; padding: 6px 8px; border: 0; font-size: 10px; white-space: normal; }
+  .admin-app :is(.table-wrap table, .phase2-table table) tbody { display: grid; gap: 10px; }
+  .admin-app :is(.table-wrap table, .phase2-table table) tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); background: white; border: 1px solid #c8d5dd; border-top: 3px solid #456a85; border-radius: 4px; padding: 8px; }
+  .admin-app :is(.table-wrap table, .phase2-table table) td { display: block; padding: 9px 8px; height: auto; max-width: none; border: 0; white-space: normal; text-overflow: clip; overflow: visible; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+  .admin-app :is(.table-wrap table, .phase2-table table) td::before { content: attr(data-label); display: block; color: #536e7e; font-size: 10px; font-weight: 750; letter-spacing: .035em; line-height: 1.3; margin-bottom: 5px; text-transform: uppercase; }
+  .admin-app :is(.table-wrap table, .phase2-table table) td:first-child { grid-column: 1 / -1; padding-block: 10px 12px; border-bottom: 1px solid #dce5ea; font-size: 15px; font-weight: 750; }
+  .admin-app :is(.table-wrap table, .phase2-table table) td small { font-size: 12px; }
+  .admin-app :is(.table-wrap table, .phase2-table table) td :is(button, summary) { min-height: 44px; font-size: 12px; }
+  .admin-app :is(.table-wrap table, .phase2-table table) td :is(input, select, textarea) { width: 100%; min-height: 44px; font-size: 16px; }
+  .admin-app :is(.table-wrap table, .phase2-table table) td.number { text-align: left; }
+  .admin-app :is(.monitor-status, .risk-severity, .status, .priority, .severity) { font-size: 11px; white-space: normal; }
+  .admin-app .monitor-pager { margin-top: 12px; border: 1px solid #c7d4db; border-radius: 4px; }
+  .admin-app :is(.command-kpis, .kpi-grid) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .admin-app :is(.command-kpis a, .kpi-grid a) { min-height: 130px; padding: 15px 12px; }
+  .admin-app :is(.command-kpis span, .kpi-grid span) { font-size: 11px; line-height: 1.4; }
+  .admin-app :is(.command-kpis b, .kpi-grid b) { font-size: 32px; }
+  .admin-app :is(.command-kpis small, .kpi-grid small) { font-size: 10px; }
+  .admin-app :is(.command-grid, .dashboard-grid, .performance-grid, .cost-kpis) { grid-template-columns: minmax(0, 1fr); }
+  .admin-app :is(.command-grid > section, .dashboard-grid > section, .performance-grid > section) { padding: 16px; }
+  .admin-app :is(.command-grid section > a, .command-risk, .command-hot) { display: flex; flex-wrap: wrap; padding: 14px 0; }
+  .admin-app .command-foot { grid-template-columns: minmax(0, 1fr); }
+  .admin-app .health-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .admin-app .health-square { min-height: 166px; padding: 14px 12px; }
+  .admin-app .health-square b { font-size: 13px; overflow-wrap: anywhere; }
+  .admin-app .health-square strong { font-size: 23px; }
+  .admin-app .health-square :is(small, span) { font-size: 10px; }
+  .admin-app .health-square em { font-size: 9px; }
+  .admin-app .health-legend { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .admin-app .health-legend span { font-size: 10px; }
+  .admin-app .warehouse-tabs { grid-column: 1 / -1; }
+  .admin-app :is(.monitor-detail, .management-drawer) { width: 100%; height: min(92dvh, 900px); padding: 16px 12px; border-radius: 12px 12px 0 0; }
+  .admin-app :is(.monitor-detail > header, .management-drawer > header) { padding: 16px 12px; }
+  .admin-app :is(.monitor-detail > header h2, .management-drawer > header h2) { font-size: 23px; }
+  .admin-app :is(.detail-list, .management-drawer > dl, .passdown-history dl) { grid-template-columns: 112px minmax(0, 1fr); font-size: 12px; }
+  .admin-app :is(.detail-list dt, .detail-list dd, .management-drawer dt, .management-drawer dd) { padding: 10px 8px; }
+  .admin-app .detail-summary { grid-template-columns: 1fr 1fr; }
+  .admin-app .detail-summary > div { padding: 14px 10px; }
+  .admin-app :is(.management-drawer input, .management-drawer select, .management-drawer textarea, .management-form input, .management-form select, .management-settings input, .passdown-form input, .passdown-form select, .passdown-form textarea, .phase2-admin-grid input, .phase2-admin-grid select, .phase2-admin-grid textarea, .cms-grid input, .cms-grid textarea) { font-size: 16px; width: 100%; max-width: 100%; }
+  .admin-app :is(.management-form, .passdown-form, .management-settings) { grid-template-columns: minmax(0, 1fr); padding: 16px; }
+  .admin-app :is(.management-form h2, .passdown-form h2, .passdown-form label) { grid-column: auto; }
+  .admin-app :is(.inline-management-action, .downtime-create) { flex-wrap: wrap; }
+  .admin-app .inline-management-action button { flex: 1; }
+  .admin-app .passdown-auto { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-app .passdown-auto article { padding: 14px 12px; }
+  .admin-app .passdown-auto b { font-size: 28px; }
+  .admin-app :is(.location-grid, .record-grid, .report-grid, .team-grid, .cms-grid, .exception-workspace, .phase2-admin-grid) { grid-template-columns: minmax(0, 1fr); }
+  .admin-app .team-grid article { grid-template-columns: 42px minmax(0, 1fr) auto; padding: 14px; gap: 10px; }
+  .admin-app .team-grid label { min-height: 44px; }
+  .admin-app .cms-grid input[type=checkbox] { width: 20px; }
+  .admin-app .settings-card { padding: 20px 16px; gap: 14px; }
+  .admin-app .settings-card > svg { flex: none; width: 28px; height: 28px; }
+  .admin-app .settings-card button { width: 100%; }
+  .admin-app :is(input, select, textarea):not([type=checkbox]):not([type=radio]) { font-size: 16px; max-width: 100%; }
+}
+
+@media print {
+  .admin-app { display: block; font-size: 10px; background: white; }
+  .admin-app .admin-main > main { max-width: none; padding: 0; }
+  .admin-app :is(.monitor-table, .management-table) { display: table; min-width: 0; font-size: 7px; }
+  .admin-app :is(.monitor-table, .management-table) thead { display: table-header-group; padding: 0; }
+  .admin-app :is(.monitor-table, .management-table) tbody { display: table-row-group; }
+  .admin-app :is(.monitor-table, .management-table) :is(thead tr, tbody tr) { display: table-row; padding: 0; border: 0; }
+  .admin-app :is(.monitor-table, .management-table) :is(th, td) { display: table-cell; height: auto; padding: 4px; font-size: 7px; }
+  .admin-app :is(.monitor-table, .management-table) td::before { content: none; }
+  .admin-app :is(.table-wrap table, .phase2-table table) { display: table; min-width: 0; font-size: 7px; }
+  .admin-app :is(.table-wrap table, .phase2-table table) thead { display: table-header-group; padding: 0; }
+  .admin-app :is(.table-wrap table, .phase2-table table) tbody { display: table-row-group; }
+  .admin-app :is(.table-wrap table, .phase2-table table) :is(thead tr, tbody tr) { display: table-row; padding: 0; border: 0; }
+  .admin-app :is(.table-wrap table, .phase2-table table) :is(th, td) { display: table-cell; height: auto; padding: 4px; font-size: 7px; }
+  .admin-app :is(.table-wrap table, .phase2-table table) td::before { content: none; }
+  .admin-app :is(.monitor-head, .management-head) { background: white; color: #111; }
+  .admin-app :is(.monitor-head, .management-head) :is(p, span) { color: #333; }
+}
