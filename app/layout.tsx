@@ -5,6 +5,7 @@ import "./admin-remodel.css";
 import "./public-remodel.css";
 import "./future-public.css";
 import "./holo-shift.css";
+import "./admin-future.css";
 
 export const metadata: Metadata = {
   title: "NORTHLINE SUPPLY CO. · Inventory. Movement. Control.",

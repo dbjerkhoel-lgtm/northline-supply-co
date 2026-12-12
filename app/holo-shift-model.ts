@@ -9,6 +9,7 @@ import {
   products,
 } from "./demo-data";
 import { availableQuantity, physicalCapacity } from "./inventory-engine";
+import { waypointForZone } from "./holo-floor-renderer";
 
 /** A presentation-only projection. No session records or transactions are written. */
 export const HOLO_SHIFT_DISCLOSURE = "Fictional sample shift replay · isolated projection · no operational records change";
@@ -27,6 +28,43 @@ export type HoloShiftZone = {
   baselinePieces: number;
   href: string;
 };
+
+export type HoloShiftViewId = "D01" | "D02" | "D03";
+export type HoloShiftView = {
+  id: HoloShiftViewId;
+  label: string;
+  zoneIds: HoloShiftZoneId[];
+  focusZoneIds: HoloShiftZoneId[];
+  layout: { zoneId: HoloShiftZoneId; x: number; y: number }[];
+};
+
+/** Views are lenses over the same replay; their stock totals are not additive. */
+const viewDefinitions: Omit<HoloShiftView, "layout">[] = [
+  {
+    id: "D01",
+    label: "Receiving & Aisle A",
+    zoneIds: ["receiving", "hold", "aisle-a", "trailers"],
+    focusZoneIds: ["receiving", "aisle-a", "trailers"],
+  },
+  {
+    id: "D02",
+    label: "Reserve & Pick Aisles",
+    zoneIds: ["aisle-a", "aisle-b", "aisle-c", "bulk", "picking", "custody"],
+    focusZoneIds: ["aisle-b", "aisle-c", "bulk", "picking"],
+  },
+  {
+    id: "D03",
+    label: "Packing & Dispatch",
+    zoneIds: ["picking", "packing", "dispatch", "custody", "warehouse-b"],
+    focusZoneIds: ["packing", "dispatch", "custody"],
+  },
+];
+
+// Data labels and travel paths use the renderer's same collision-free waypoints.
+export const HOLO_SHIFT_VIEWS: HoloShiftView[] = viewDefinitions.map((view) => ({
+  ...view,
+  layout: view.zoneIds.map((zoneId) => ({ zoneId, ...waypointForZone(zoneId, view.id)! })),
+}));
 
 export type HoloShiftEvent = {
   id: string;
@@ -168,7 +206,7 @@ export const HOLO_SHIFT_ROUTES = initialRoutes.filter((route) => route.status ==
   href: `/admin/monitors/ro?query=${encodeURIComponent(route.id)}`,
 }));
 
-export function getHoloShiftSnapshot(value: number) {
+export function getHoloShiftSnapshot(value: number, viewId: HoloShiftViewId = "D01") {
   const progress = Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0;
   const zones = HOLO_SHIFT_ZONES.map((zone) => ({ ...zone, currentPieces: zone.baselinePieces, inboundPieces: 0, outboundPieces: 0 }));
   const events = HOLO_SHIFT_EVENTS.map((event) => {
@@ -187,6 +225,22 @@ export function getHoloShiftSnapshot(value: number) {
   const baselinePieces = zones.reduce((sum, zone) => sum + zone.baselinePieces, 0);
   const currentPieces = zones.reduce((sum, zone) => sum + zone.currentPieces, 0);
   const docks = initialDocks.map((dock) => ({ id: dock.id, label: dock.label, baselineStatus: dock.status, replayActive: activeEvent?.dockId === dock.id }));
+  const selectedView = HOLO_SHIFT_VIEWS.find((view) => view.id === viewId) ?? HOLO_SHIFT_VIEWS[0];
+  const selectedZones = new Set(selectedView.zoneIds);
+  const viewZones = selectedView.layout.map((position) => ({
+    ...zones.find((zone) => zone.id === position.zoneId)!,
+    x: position.x,
+    y: position.y,
+  }));
+  const viewEvents = events.filter((event) => selectedZones.has(event.fromZoneId) || selectedZones.has(event.toZoneId));
+  const trackedBaselinePieces = viewZones.reduce((sum, zone) => sum + zone.baselinePieces, 0);
+  const trackedCurrentPieces = viewZones.reduce((sum, zone) => sum + zone.currentPieces, 0);
+  // Only crossings change the subset total; transfers within a view cancel out.
+  const trackedInboundPieces = events.filter((event) => !selectedZones.has(event.fromZoneId) && selectedZones.has(event.toZoneId))
+    .reduce((sum, event) => sum + event.movedPieces, 0);
+  const trackedOutboundPieces = events.filter((event) => selectedZones.has(event.fromZoneId) && !selectedZones.has(event.toZoneId))
+    .reduce((sum, event) => sum + event.movedPieces, 0);
+  const trackedExpectedPieces = trackedBaselinePieces + trackedInboundPieces - trackedOutboundPieces;
   return {
     progress,
     zones,
@@ -200,5 +254,19 @@ export function getHoloShiftSnapshot(value: number) {
     inboundLPs: events.filter((event) => event.kind === "inbound" && event.state === "complete").length,
     availableDocks: docks.filter((dock) => dock.baselineStatus === "Available" && !dock.replayActive).length,
     docks,
+    selectedView,
+    viewZones,
+    viewEvents,
+    trackedZoneCount: viewZones.length,
+    trackedLocationCount: viewZones.reduce((sum, zone) => sum + zone.locationIds.length, 0),
+    trackedEventCount: viewEvents.length,
+    trackedCompletedMoves: viewEvents.filter((event) => event.state === "complete").length,
+    trackedBaselinePieces,
+    trackedCurrentPieces,
+    trackedInboundPieces,
+    trackedOutboundPieces,
+    trackedExpectedPieces,
+    trackedNetDelta: trackedCurrentPieces - trackedBaselinePieces,
+    trackedReconciliationVariance: trackedCurrentPieces - trackedExpectedPieces,
   };
 }

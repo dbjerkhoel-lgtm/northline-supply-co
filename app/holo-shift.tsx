@@ -1,15 +1,40 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { Pause, Play, RotateCcw } from 'lucide-react';
-import { getHoloShiftSnapshot, HOLO_SHIFT_EVENTS, HOLO_SHIFT_ZONES } from './holo-shift-model';
-import { drawHoloFloor, floorProjection } from './holo-floor-renderer';
+import { getHoloShiftSnapshot, HOLO_SHIFT_EVENTS, HOLO_SHIFT_VIEWS, type HoloShiftViewId } from './holo-shift-model';
+import { drawHoloFloor, floorProjection, waypointForZone } from './holo-floor-renderer';
 
 const cycleMs = 22_000;
 const reconcileAt = 0.83;
 const format = new Intl.NumberFormat('en-US');
 const tone = { inbound: '#64dcff', pick: '#b8a0ff', drop: '#b8a0ff', 'outbound-staging': '#72efc9' };
-const pointAt = (id: string | undefined) => HOLO_SHIFT_ZONES.find(zone => zone.id === id);
+
+function placeTags(viewId: HoloShiftViewId, width: number, height: number, compact: boolean) {
+  const project = floorProjection(width, height);
+  const view = HOLO_SHIFT_VIEWS.find(item => item.id === viewId)!;
+  const tagWidth = compact ? 96 : 125;
+  const tagHeight = compact ? 34 : 43;
+  const top = compact ? 84 : 124;
+  const placed: { id: string; left: number; top: number; width: number; height: number }[] = [];
+  for (const id of view.focusZoneIds) {
+    const point = waypointForZone(id, viewId);
+    if (!point) continue;
+    const [x, y] = project(point.x, point.y, 0.14);
+    let nearest: { left: number; top: number; distance: number } | undefined;
+    for (let cy = top; cy + tagHeight <= height - 26; cy += 8) {
+      for (let cx = 6; cx + tagWidth <= width - 6; cx += 8) {
+        const distance = (cx + tagWidth / 2 - x) ** 2 + (cy + tagHeight / 2 - y) ** 2;
+        if (nearest && distance >= nearest.distance) continue;
+        const overlaps = placed.some(tag => cx < tag.left + tagWidth + 6 && cx + tagWidth + 6 > tag.left
+          && cy < tag.top + tagHeight + 6 && cy + tagHeight + 6 > tag.top);
+        if (!overlaps) nearest = { left: cx, top: cy, distance };
+      }
+    }
+    if (nearest) placed.push({ id, left: nearest.left, top: nearest.top, width: tagWidth, height: tagHeight });
+  }
+  return placed;
+}
 
 export function HoloShift() {
   const stage = useRef<HTMLDivElement>(null);
@@ -18,9 +43,10 @@ export function HoloShift() {
   const scrollScan = useRef(0);
   const elapsed = useRef(0);
   const [time, setTime] = useState(0);
+  const [viewId, setViewId] = useState<HoloShiftViewId>('D01');
   const [playing, setPlaying] = useState(() => typeof window === 'undefined' || !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [reduce, setReduce] = useState(false);
-  const [size, setSize] = useState({ width: 640, height: 340 });
+  const [size, setSize] = useState({ width: 640, height: 340, compact: false });
 
   useEffect(() => {
     const media = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -43,7 +69,7 @@ export function HoloShift() {
       el.width = Math.round(width * dpi);
       el.height = Math.round(height * dpi);
       el.getContext('2d')?.setTransform(dpi, 0, 0, dpi, 0, 0);
-      setSize({ width, height });
+      setSize({ width, height, compact: window.matchMedia('(max-width: 730px)').matches });
     };
     const observer = new ResizeObserver(resize);
     observer.observe(el);
@@ -66,14 +92,17 @@ export function HoloShift() {
       last = now;
       const t = elapsed.current / cycleMs;
       const op = Math.min(1, t / reconcileAt);
-      const event = HOLO_SHIFT_EVENTS.find(item => op >= item.start && op < item.end);
+      const routeVariant = HOLO_SHIFT_EVENTS.findIndex(item => op >= item.start && op < item.end);
+      const event = HOLO_SHIFT_EVENTS[routeVariant];
       const locked = t >= reconcileAt;
       const routeProgress = locked ? (t - reconcileAt) / (1 - reconcileAt) : event ? (op - event.start) / (event.end - event.start) : 0;
       drawHoloFloor(ctx, size.width, size.height, {
         phase: (t * 3.5 + pointer.current.y * 0.22 + scrollScan.current * 0.45) % 1,
         routeProgress,
-        source: pointAt(event?.fromZoneId),
-        destination: pointAt(event?.toZoneId),
+        source: waypointForZone(event?.fromZoneId, viewId),
+        destination: waypointForZone(event?.toZoneId, viewId),
+        viewId,
+        routeVariant,
         dock: event?.dockId === 'A-DOCK-01' ? 0 : event?.kind === 'outbound-staging' ? 2 : -1,
         locked,
         accent: event ? tone[event.kind] : '#75dfff',
@@ -110,7 +139,7 @@ export function HoloShift() {
       element.removeEventListener('holo-redraw', redraw);
       window.removeEventListener('scroll', trackScroll);
     };
-  }, [size, playing]);
+  }, [size, playing, viewId]);
 
   function illuminate(event: PointerEvent<HTMLDivElement>) {
     if (reduce) return;
@@ -130,19 +159,18 @@ export function HoloShift() {
     stage.current?.dispatchEvent(new Event('holo-redraw'));
   }
 
-  const snapshot = getHoloShiftSnapshot(Math.min(1, time / reconcileAt));
+  const snapshot = getHoloShiftSnapshot(Math.min(1, time / reconcileAt), viewId);
   const current = snapshot.activeEvent;
   const audited = time >= reconcileAt;
   const scanPercent = Math.min(100, Math.floor(time / reconcileAt * 100));
-  const inbound = snapshot.events.filter(event => event.kind === 'inbound');
-  const outbound = snapshot.events.filter(event => event.kind === 'outbound-staging');
+  const inbound = snapshot.viewEvents.filter(event => event.kind === 'inbound');
+  const outbound = snapshot.viewEvents.filter(event => event.kind === 'outbound-staging');
   const wavePieces = (events: typeof snapshot.events) => events.reduce((sum, event) => sum + event.movedPieces, 0);
-  const match = snapshot.reconciliationVariance === 0;
-  const plotted = snapshot.zones.filter(zone => /^(bulk|aisle-a|packing)$/.test(zone.id));
-  const project = floorProjection(size.width, size.height);
+  const match = snapshot.trackedReconciliationVariance === 0;
+  const tagPositions = useMemo(() => placeTags(viewId, size.width, size.height, size.compact), [viewId, size]);
 
   return (
-    <div className="holo-console" ref={stage} data-locked={audited && match}>
+    <div className="holo-console" ref={stage} data-locked={audited && match} data-floor-view={viewId}>
       <div className="holo-console-top">
         <div><span className="holo-live-dot" /><strong>WAREHOUSE A</strong><span className="holo-mode">SIMULATED SHIFT</span></div>
         <span className="holo-network"> A-PRIMARY <span> / </span> FLOOR VIEW</span>
@@ -152,24 +180,22 @@ export function HoloShift() {
         <div className="holo-readout">
           <div className="holo-readout-label">{audited ? 'RECONCILIATION COMPLETE' : 'INVENTORY RECONCILIATION'}</div>
           <div className="holo-headline">{audited ? match ? 'ZERO VARIANCE' : 'VARIANCE FOUND' : `${scanPercent.toString().padStart(2, '0')}%`}</div>
-          <div className="holo-status">{audited ? `${format.format(snapshot.reconciliationVariance)} PCS DIFFERENCE` : 'SCANNING REPLAY ZONES'}</div>
+          <div className="holo-status">{audited ? `${format.format(snapshot.trackedReconciliationVariance)} PCS DIFFERENCE` : 'SCANNING REPLAY ZONES'}</div>
         </div>
-        {plotted.map(zone => {
-          const [x, y] = project(zone.x, zone.y, 0.14);
+        {tagPositions.map(({ id, ...position }) => {
+          const zone = snapshot.viewZones.find(item => item.id === id);
+          if (!zone) return null;
           const active = current?.fromZoneId === zone.id || current?.toZoneId === zone.id;
-          return <div className="holo-map-tag" key={zone.id} style={{ left: x, top: y } as CSSProperties} data-active={active} aria-hidden="true"><span>{zone.label}</span><b>{format.format(zone.currentPieces)}</b></div>;
+          return <div className="holo-map-tag" key={zone.id} style={position} data-active={active} aria-hidden="true"><span>{zone.label}</span><b>{format.format(zone.currentPieces)}</b></div>;
         })}
-        <div className="holo-dock-rail" aria-label="Warehouse A dock replay">
-          {snapshot.docks.filter(dock => dock.id.startsWith('A-')).map(dock => {
-            const active = dock.replayActive || current?.kind === 'outbound-staging' && dock.id === 'A-DOCK-03';
-            return <span key={dock.id} title={`${dock.label} · ${active ? 'Replay active' : dock.baselineStatus}`} data-active={active}>{dock.id.replace('A-DOCK-', 'D')}</span>;
-          })}
-        </div>
         <div className="holo-scene-label">WAREHOUSE A · SCHEMATIC FLOOR</div>
       </div>
+      <div className="holo-dock-rail" role="group" aria-label="Warehouse A floor views">
+        {HOLO_SHIFT_VIEWS.map(view => <button key={view.id} type="button" aria-pressed={view.id === viewId} onClick={() => setViewId(view.id)}><span>{view.id}</span><b>{view.label}</b></button>)}
+      </div>
       <div className="holo-telemetry">
-        <div className="holo-metric"><span>INBOUND WAVE</span><strong>{format.format(wavePieces(inbound))}<small> pcs</small></strong><span>{snapshot.inboundLPs} LPs on manifest</span></div>
-        <div className="holo-metric"><span>REPLAY MOVES</span><strong>{snapshot.completedMoves}<small> / {snapshot.events.length}</small></strong><span>{format.format(snapshot.currentPieces)} pcs tracked</span></div>
+        <div className="holo-metric"><span>INBOUND WAVE</span><strong>{format.format(wavePieces(inbound))}<small> pcs</small></strong><span>{inbound.filter(event => event.state === 'complete').length} LPs on manifest</span></div>
+        <div className="holo-metric"><span>REPLAY MOVES</span><strong>{snapshot.completedMoves}<small> / {snapshot.events.length}</small></strong><span>{format.format(snapshot.trackedCurrentPieces)} pcs in view</span></div>
         <div className="holo-metric"><span>OUTBOUND STAGING</span><strong>{format.format(wavePieces(outbound))}<small> pcs</small></strong><span>Dispatch lane</span></div>
       </div>
       <div className="holo-console-bottom">
@@ -182,7 +208,7 @@ export function HoloShift() {
       <div className="holo-progress" aria-hidden="true"><i style={{ transform: `scaleX(${time})` }} /></div>
       <details className="holo-zone-details">
         <summary>Replay zone counts</summary>
-        <dl>{snapshot.zones.map(zone => <div key={zone.id}><dt><a href={zone.href}>{zone.label}</a></dt><dd>{format.format(zone.currentPieces)} pcs</dd></div>)}</dl>
+        <dl>{snapshot.viewZones.map(zone => <div key={zone.id}><dt><a href={zone.href}>{zone.label}</a></dt><dd>{format.format(zone.currentPieces)} pcs</dd></div>)}</dl>
       </details>
     </div>
   );

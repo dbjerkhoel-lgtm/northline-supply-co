@@ -59,19 +59,23 @@
 .holo-scene { position: relative; isolation: isolate; height: clamp(302px, 27vw, 480px); overflow: hidden; background: radial-gradient(ellipse at var(--scan-x,54%) var(--scan-y,58%), #213b5d 0, transparent 66%), #090f20; }
 .holo-scene canvas { width: 100%; height: 100%; display: block; }
 .holo-scene::before { content: ""; position: absolute; pointer-events: none; inset: 0; z-index: -1; background: repeating-linear-gradient(0deg,#b8d9ff08 0 1px,transparent 1px 5px); }
-.holo-readout { position: absolute; left: 15px; top: 13px; padding: 9px 12px 9px 11px; border-left: 2px solid #73d0fa; background: #0b1728e6; }
+.holo-readout { position: absolute; z-index: 2; left: 15px; top: 13px; padding: 9px 12px 9px 11px; border-left: 2px solid #73d0fa; background: #0b1728e6; }
 .holo-readout-label,.holo-status { font: 700 10px/1.4 var(--mono); letter-spacing: .08em; color: #b0c7de; }
 .holo-headline { font: 850 clamp(24px,3.25vw,48px)/1.05 var(--mono); font-variant-numeric: tabular-nums; margin: 3px 0 4px; color: var(--ice); letter-spacing: -.025em; }
 .holo-console[data-locked="true"] .holo-readout { border-color: var(--mint); animation: holo-confirm .6s ease-out both; }
 .holo-console[data-locked="true"] .holo-headline { color: var(--mint); }
-.holo-map-tag { transform: translate(-50%,-54%); position: absolute; z-index: 1; display: grid; align-content: center; gap: 2px; min-width: 64px; pointer-events: none; background: #111e34ee; border: 1px solid #527291; border-left: 2px solid #85aaff; color: #f0f7ff; padding: 5px 7px; }
+.holo-map-tag { position: absolute; z-index: 1; display: grid; align-content: center; gap: 2px; pointer-events: none; background: #111e34ee; border: 1px solid #527291; border-left: 2px solid #85aaff; color: #f0f7ff; padding: 5px 7px; }
 .holo-map-tag[data-active="true"] { border-color: #a69cff; box-shadow: 0 0 18px #8870ff6e; }
 .holo-map-tag span,.holo-map-tag b { white-space: nowrap; font-family: var(--mono); }
 .holo-map-tag span { font-size: 10px; color: #bfd4ef; }
 .holo-map-tag b { font-size: 15px; line-height: 1; font-variant-numeric: tabular-nums; }
-.holo-dock-rail { display: flex; position: absolute; right: 13px; bottom: 11px; gap: 5px; }
-.holo-dock-rail span { padding: 4px 6px; border: 1px solid #4a6786; color: #aac4df; font: 700 10px/1.4 var(--mono); background: #0d182a; }
-.holo-dock-rail span[data-active="true"] { color: var(--ice); border-color: var(--ice); box-shadow: 0 0 11px #6fd8ff55; }
+.holo-dock-rail { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 5px; padding: 6px 8px 8px; }
+.holo-dock-rail button { display: flex; align-items: baseline; justify-content: center; flex-wrap: wrap; align-content: center; min-height: 44px; padding: 5px; gap: 2px 6px; border: 1px solid #405a76; color: #c6d9ec; font: 600 11px/1.25 var(--mono); background: #0d182a; text-align: center; }
+.holo-dock-rail button span { color: #9ab7d3; font-weight: 750; }
+.holo-dock-rail button[aria-pressed="true"] { color: #e7f9ff; border-color: #79e5ff; background: #15354b; box-shadow: inset 0 -2px #79e5ff; }
+.holo-dock-rail button[aria-pressed="true"] span { color: #8fe9ff; }
+.holo-dock-rail button:hover { border-color: #a58cfa; }
+.holo-dock-rail button:focus-visible { outline: 2px solid #baa9ff; outline-offset: -3px; }
 .holo-scene-label { position: absolute; bottom: 13px; left: 14px; color: #a8c0db; font: 700 9px/1.4 var(--mono); letter-spacing: .07em; }
 .holo-telemetry { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 1px; background: #314b65; border-block: 1px solid #314b65; }
 .holo-metric { padding: 12px clamp(8px,1.1vw,17px); display: grid; align-content: start; gap: 4px; background: #101f33; }
@@ -119,7 +123,7 @@
   .holo-readout { top: 8px; left: 8px; padding: 6px 8px; }
   .holo-readout-label,.holo-status { font-size: 8px; }
   .holo-headline { font-size: 24px; }
-  .holo-map-tag { min-width: 0; gap: 1px; padding: 3px 5px; }
+  .holo-map-tag { gap: 1px; padding: 3px 5px; }
   .holo-map-tag span { font-size: 8px; }
   .holo-map-tag b { font-size: 12px; }
   .holo-metric { padding: 9px 7px; gap: 4px; }
@@ -130,7 +134,7 @@
   .holo-event span { font-size: 9px; }
   .holo-event strong { font-size: 11px; }
   .holo-scene-label { left: 9px; bottom: 10px; font-size: 8px; }
-  .holo-dock-rail { right: 8px; bottom: 7px; }
+  .holo-dock-rail button { display: grid; align-content: center; font-size: 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .holo-console[data-locked="true"] .holo-readout { animation: none; }
