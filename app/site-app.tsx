@@ -151,7 +151,32 @@ function ReceiveFloor(){const {state,receivePO,guideEvent}=useDemo();const po=st
 function Putaway(){const {state,completePutaway}=useDemo();const task=state.tasks.find(t=>t.type==='Putaway'&&t.status!=='Complete');const [dest,setDest]=useState(task?.destination||'A-A01-R01-L01'),[msg,setMsg]=useState('');if(!task)return <Empty icon={<Check/>} title="Putaway clear" text="No open putaway tasks remain."/>;return <><FloorHead kicker={`TASK · ${task.id}`} title="Put away receipt" text="Validate the item and an active destination before moving stock."/><div className="workflow-card"><div className="selected-value">{task.qty} × {task.sku} from {task.source}</div><Scanner kind="sku" onScan={()=>{}}/><Scanner kind="location" onScan={setDest}/><div className="selected-value">Destination · {dest}</div><button className="button amber wide large" onClick={()=>{const r=completePutaway(task.id,dest);setMsg(r.message)}}>CONFIRM PUTAWAY</button>{msg&&<p>{msg}</p>}</div></>}
 function Picking(){const {state,pickLine}=useDemo();const order=state.orders.find(o=>['Allocated','Picking'].includes(o.status));const [msg,setMsg]=useState('');if(!order)return <Empty icon={<Check/>} title="Customer pick queue clear" text="Allocate an accepted customer order in Operations to create pick work."/>;return <><FloorHead kicker={`CUSTOMER ORDER · ${order.id}`} title="Pick Customer Orders" text={`${order.customerName} · ${order.lines.length} lines · warehouse quantities are pieces`}/><div className="task-stack">{order.lines.map(line=>{const bal=state.balances.find(b=>b.sku===line.sku&&b.reserved>0);return <article className="pick-card" key={line.sku}><span className="pick-progress">{line.picked}/{line.qty} pcs</span><div><small>{line.sku}</small><h2>{line.name}</h2><p>Go to {bal?.locationId??'assigned location'}</p></div><button disabled={!bal||line.picked===line.qty} onClick={()=>{const r=pickLine(order.id,line.sku,bal!.locationId,line.qty-line.picked);setMsg(r.message)}}>CONFIRM FULL LINE</button></article>})}</div>{msg&&<p className="result-line">{msg}</p>}</>}
 function Packing(){const {state,markPacked,dispatch}=useDemo();const orders=state.orders.filter(o=>['Picked','Ready for dispatch'].includes(o.status));return <><FloorHead kicker="SHIPPING · CUSTOMER ORDERS" title="Pack & Ship Customer Orders" text="Verify picked goods, assign a carton, then hand off for manager dispatch."/><div className="task-stack">{orders.map(o=><article className="pick-card" key={o.id}><PackageCheck/><div><small>{o.id} · {o.customerName}</small><h2>{o.status}</h2><p>{o.lines.length} lines · {o.packageId||'No carton assigned'}</p></div>{o.status==='Picked'?<button onClick={()=>markPacked(o.id)}>MARK PACKED</button>:<button onClick={()=>dispatch(o.id)}>SIMULATE DISPATCH</button>}</article>)}</div></>}
-function CycleCounts(){const {state,submitCount,approveCount}=useDemo();const [values,setValues]=useState<Record<string,number>>({});return <><FloorHead kicker="INVENTORY ACCURACY" title="Cycle Counts" text="Counts create a reviewable variance. They never overwrite stock automatically."/><div className="task-stack">{state.counts.map(c=><article className="count-card" key={c.id}><div><small>{c.id} · {c.locationId}</small><h2>{c.sku}</h2><p>Status · {c.status}</p></div>{c.status==='Open'?<><input aria-label="Counted quantity" type="number" value={values[c.id]??''} onChange={e=>setValues({...values,[c.id]:Number(e.target.value)})}/><button onClick={()=>submitCount(c.id,values[c.id]??0)}>SUBMIT COUNT</button></>:c.status==='Pending approval'?<button onClick={()=>approveCount(c.id)}>APPROVE VARIANCE {c.variance}</button>:<span className="status">{c.variance!==undefined?`Variance ${c.variance}`:'Awaiting count'}</span>}</article>)}</div></>}
+function CycleCounts() {
+  const {state,submitCount,approveCount}=useDemo();
+  const [values,setValues]=useState<Record<string,string>>({});
+  return <>
+    <FloorHead kicker="INVENTORY ACCURACY" title="Cycle Counts" text="Counts create a reviewable variance. They never overwrite stock automatically."/>
+    <div className="task-stack">{state.counts.map(c => {
+      const takingCount = c.status === 'Open' || c.status === 'Recount';
+      const value = values[c.id] ?? '';
+      return <article className="count-card" key={c.id}>
+        <div>
+          <small>{c.id} · {c.locationId}</small><h2>{c.sku}</h2><p>Status · {c.status}</p>
+          {c.status === 'Recount' && c.variance !== undefined && <span className="status">Variance {c.variance}</span>}
+        </div>
+        {takingCount ? <>
+          <input aria-label="Counted quantity" type="number" inputMode="numeric" min="0" step="1"
+            value={value} onChange={e=>setValues({...values,[c.id]:e.target.value})}/>
+          <button disabled={value === ''} onClick={()=>{
+            if (submitCount(c.id, Number(value))) setValues({...values,[c.id]:''});
+          }}>SUBMIT COUNT</button>
+        </> : c.status === 'Pending approval' ?
+          <button onClick={()=>approveCount(c.id)}>APPROVE VARIANCE {c.variance}</button> :
+          <span className="status">{c.variance!==undefined?`Variance ${c.variance}`:'Awaiting count'}</span>}
+      </article>;
+    })}</div>
+  </>;
+}
 function ReportProblem(){const {state,resolveException}=useDemo();const [note,setNote]=useState('Verified adjacent bay; stock not found. Escalated for replenishment.');return <><FloorHead kicker="EXCEPTIONS" title="Report & resolve" text="Every issue has an owner, next action, and audit trail."/><div className="task-stack">{state.exceptions.filter(e=>e.status!=='Resolved').map(e=><article className="exception-card" key={e.id}><span className={`severity ${e.severity.toLowerCase()}`}>{e.severity}</span><div><small>{e.id} · {e.type}</small><h2>{e.sku||e.location}</h2><p>{e.notes}</p><b>Owner · {e.owner}</b></div><details><summary>RESOLVE</summary><textarea value={note} onChange={x=>setNote(x.target.value)}/><button onClick={()=>resolveException(e.id,note)}>SAVE RESOLUTION</button></details></article>)}</div></>}
 
 // OPERATIONS COMMAND CENTER

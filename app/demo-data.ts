@@ -20,7 +20,7 @@ export type ExceptionHistory={at:string;actor:string;action:string;note:string};
 export type ExceptionItem={id:string;type:string;severity:"Low"|"Medium"|"High"|"Critical";status:"Open"|"Investigating"|"Escalated"|"Waiting on Supply"|"Resolved";owner:string;sku?:string;location?:string;relatedRecord?:string;nextAction?:string;notes:string;resolution?:string;resolvedAt?:string;createdAt?:string;history?:ExceptionHistory[]};
 export type Audit={id:string;at:string;actor:string;area:string;action:string;record:string;detail:string};
 export type TeamMember={id:string;name:string;role:"Owner"|"Warehouse Manager"|"Inventory Controller"|"Receiver"|"Picker/Packer"|"Viewer";status:"Active"|"Invited";permissions:Record<string,string[]>};
-export type CycleCount={id:string;locationId:string;sku:string;expected:number;counted?:number;variance?:number;status:"Open"|"Recount"|"Pending approval"|"Approved";assignee:string};
+export type CycleCount={id:string;locationId:string;sku:string;expected:number;counted?:number;variance?:number;status:"Open"|"Recount"|"Pending approval"|"Approved"|"Resolved";assignee:string};
 export type MaterialRoute={id:string;name:string;warehouse:"Warehouse A"|"Warehouse B";status:"Active"|"Paused";custodyLocation:string;stops:string[]};
 export type ReplenishmentOrderStatus="Open"|"Assigned"|"Picking"|"In custody"|"Blocked"|"Completed"|"Cancelled";
 export type ReplenishmentOrder={id:string;kind:"Standard"|"Hot Call";status:ReplenishmentOrderStatus;sku:string;sourceLocation:string;destinationLocation:string;requestedQty:number;pickedQty:number;droppedQty:number;routeId:string;priority:"Normal"|"High"|"Critical";createdAt:string;dueAt:string;requestedBy:string;assignedTo:string;reason:string;pickedBy?:string;pickedAt?:string;droppedBy?:string;droppedAt?:string;authorizedOverride?:{by:string;at:string;reason:string};cancelledBy?:string;cancelledAt?:string;cancellationReason?:string;completedAt?:string};
@@ -174,7 +174,7 @@ export const initialExceptions:ExceptionItem[]=[
  {id:"EX-210",type:"Route drop blocked",severity:"High",status:"Investigating",owner:"Rina Patel",sku:"NL-CON-001",location:"A-C01-R01-L01",relatedRecord:"RO-26014",nextAction:"Verify dedicated location compatibility before authorizing route work",notes:"Destination configuration did not match the urgent material request.",history:[{at:"2026-10-08T07:46:00.000Z",actor:"Nia Cole",action:"Route exception reported",note:"RO held before material left source; no inventory transaction posted."}]},
  {id:"EX-209",type:"Short pick",severity:"Critical",status:"Investigating",owner:"Rina Patel",sku:"NL-PKG-007",location:"A-B02-R02-L01",notes:"Two cases missing during pick. Verify adjacent bay and receiving."},
  {id:"EX-208",type:"Receiving discrepancy",severity:"Medium",status:"Open",owner:"Maya Chen",sku:"NL-PPE-002",location:"A-HOLD-01",notes:"One case damaged on PO-26041 and moved to hold."},
- {id:"EX-207",type:"Cycle count variance",severity:"High",status:"Open",owner:"Avery Moss",sku:"NL-FST-005",location:"A-A02-R02-L01",notes:"Prior count differed by four boxes; recount required."},
+ {id:"EX-207",type:"Cycle count variance",severity:"High",status:"Open",owner:"Avery Moss",sku:adjustedBucket.sku,location:adjustedBucket.locationId,relatedRecord:"CC-117",notes:"Prior count differed by four pieces. Recount required."},
  {id:"EX-206",type:"Low stock",severity:"Medium",status:"Open",owner:"Rina Patel",sku:"NL-CON-001",location:"A-C01-R01-L01",notes:"Available quantity below reorder threshold; open PO due in two days."},
 ];
 
@@ -182,7 +182,8 @@ const countFace = locations.find((location) => location.id === "A-B01-R01-L01")!
 const countBucket = initialBalances.find((bucket) => bucket.locationId === countFace.id && bucket.sku === countFace.assignedSku)!;
 export const initialCounts:CycleCount[]=[
  {id:"CC-118",locationId:countBucket.locationId,sku:countBucket.sku,expected:countBucket.onHand,status:"Open",assignee:"Avery Moss"},
- {id:"CC-117",locationId:"A-A02-R02-L01",sku:"NL-FST-005",expected:22,counted:18,variance:-4,status:"Recount",assignee:"Theo Grant"},
+ // MV-260818 has already posted the prior variance. The recount verifies the remaining pieces.
+ {id:"CC-117",locationId:adjustedBucket.locationId,sku:adjustedBucket.sku,expected:adjustedBucket.onHand,variance:adjustedBucket.onHand-adjustmentBefore,status:"Recount",assignee:"Theo Grant"},
 ];
 
 export const team:TeamMember[]=[
@@ -235,5 +236,5 @@ export const initialDowntimeEvents:DowntimeEvent[]=[
 
 export const initialShiftPassdowns:ShiftPassdown[]=[
  {id:"PASS-26009-B",shift:"Day → Swing",createdAt:"2026-10-09T08:58:00.000Z",createdBy:"Rina Patel",status:"Draft",notes:"Watch delayed Meridian shipment and clear the blocked Cell C Hot Call before 10:00.",followUpOwner:"Avery Moss",priority:"Critical",nextAction:"Confirm destination compatibility, then update SH-SUP-26050 ETA.",resolvedRecordIds:[]},
- {id:"PASS-26008-A",shift:"Swing → Day",createdAt:"2026-10-08T21:45:00.000Z",createdBy:"Avery Moss",status:"Reviewed",notes:"Cycle-count variance retained for first-shift recount.",followUpOwner:"Theo Grant",priority:"High",nextAction:"Recount A-A02-R02-L01 before replenishment release.",resolvedRecordIds:["RO-26015"]},
+ {id:"PASS-26008-A",shift:"Swing → Day",createdAt:"2026-10-08T21:45:00.000Z",createdBy:"Avery Moss",status:"Reviewed",notes:"Cycle-count variance retained for first-shift recount.",followUpOwner:"Theo Grant",priority:"High",nextAction:`Recount ${adjustedBucket.locationId} before replenishment release.`,resolvedRecordIds:["RO-26015"]},
 ];

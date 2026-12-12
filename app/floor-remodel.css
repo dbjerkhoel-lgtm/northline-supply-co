@@ -38,6 +38,9 @@ button, a, input, select, textarea, summary { -webkit-tap-highlight-color: trans
 .floor-app :where(button, summary, .button) { min-height: 44px; }
 .floor-app :where(button, .button) { border-radius: 4px; }
 .floor-app :where(button:disabled) { cursor: not-allowed; }
+.count-card > div > .status { margin-top: 6px; }
+.floor-app .count-card > input { min-height: 44px; font-size: 16px; }
+.floor-app .count-card > button { font-size: 12px; }
 .floor-app .button { font-size: 12px; letter-spacing: .045em; }
 .floor-app .button.large { min-height: 54px; padding: 15px; }
 .floor-app .workflow-card { max-width: 840px; border-radius: 6px; box-shadow: 0 2px 4px #142a3505; padding: 22px; }
@@ -180,6 +183,9 @@ button, a, input, select, textarea, summary { -webkit-tap-highlight-color: trans
 }
 @media(max-width:700px) {
   html { scroll-behavior: auto; }
+  .floor-app .count-card { grid-template-columns: minmax(0,1fr); gap: 12px; }
+  .floor-app .count-card > button { grid-column: 1; }
+  .floor-app .count-card > input { width: 100%; }
   .hits-bar { min-height: 44px; padding: 0 12px; gap: 8px; font-size: 8px; letter-spacing: .045em; }
   .hits-bar > span { gap: 7px; max-width: 230px; line-height: 1.4; }
   .hits-bar > span i { flex: none; box-shadow: none; width: 5px; height: 5px; }

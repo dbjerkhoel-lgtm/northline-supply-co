@@ -85,7 +85,7 @@ type ContextValue = {
   receivePO: (input: ReceiptInput) => ActionResult; completePutaway: (taskId: string, destination: string) => ActionResult;
   pickLine: (orderId: string, sku: string, location: string, qty: number) => ActionResult;
   markPacked: (orderId: string) => void; dispatch: (orderId: string) => void;
-  submitCount: (countId: string, qty: number) => void; approveCount: (countId: string) => void;
+  submitCount: (countId: string, qty: number) => boolean; approveCount: (countId: string) => void;
   resolveException: (exceptionId: string, note: string) => void; createPO: (sku: string, qty: number) => void;
   createReplenishmentOrder: (input: { kind: "Standard" | "Hot Call"; sku: string; source: string; destination: string; qty: number; routeId: string; reason: string }) => ActionResult;
   assignReplenishmentOrder: (roId: string, assignee: string) => ActionResult;
@@ -111,9 +111,40 @@ type ContextValue = {
 const Context = createContext<ContextValue | null>(null);
 const storageKey = "northline-supply-demo-v6";
 
+// Repair just the original, uneditable CC-117 fixture in an existing tab.
+// Never reset the tab or replay the adjustment already posted by MV-260818.
+function repairRecount(session: DemoState): DemoState {
+  const seed = initialCounts.find(item => item.id === "CC-117")!;
+  const stale = session.counts.find(item => item.id === seed.id && item.sku === seed.sku &&
+    item.locationId === "A-A02-R02-L01" && item.status === "Recount" &&
+    item.expected === 22 && item.counted === 18 && item.variance === -4);
+  if (!stale) return session;
+  const bucket = session.balances.find(row => row.locationId === seed.locationId && row.sku === seed.sku);
+  if (!bucket) return session;
+  const issue = initialExceptions.find(item => item.id === "EX-207")!;
+  return {
+    ...session,
+    counts: session.counts.map(item => item === stale ? { ...seed, assignee: stale.assignee, expected: bucket.onHand } : item),
+    exceptions: session.exceptions.map(item => item.id === issue.id && item.sku === seed.sku &&
+      item.location === stale.locationId && item.status !== "Resolved"
+      ? { ...item, relatedRecord: seed.id, location: seed.locationId,
+          notes: item.notes === "Prior count differed by four boxes; recount required." ? issue.notes : item.notes }
+      : item),
+    shiftPassdowns: session.shiftPassdowns.map(item => item.id === "PASS-26008-A" &&
+      item.nextAction === "Recount A-A02-R02-L01 before replenishment release."
+      ? { ...item, nextAction: initialShiftPassdowns.find(entry => entry.id === item.id)!.nextAction } : item),
+    audit: [{
+      id: id("AUD"), at: now(), actor: "Demo system", area: "Cycle count", record: seed.id,
+      action: "Corrected seeded recount location",
+      detail: `${seed.sku}: ${stale.locationId} (expected ${stale.expected}, counted ${stale.counted}) → ${seed.locationId}, ${bucket.onHand} pcs on hand. No stock changed.`,
+    }, ...session.audit],
+  };
+}
+
 // Repair only the old, impossible seed pairing. A quantity submitted for the
 // wrong part is evidence, not permission to change stock for a different part.
-export function repairSeedCount(session: DemoState) {
+export function repairSeedCount(saved: DemoState) {
+  const session = repairRecount(saved);
   const seed = initialCounts.find((item) => item.id === "CC-118")!;
   const stale = session.counts.find((item) => item.id === seed.id && item.locationId === seed.locationId &&
     item.sku === "NL-PKG-004" && item.expected === 2070 && item.status !== "Approved");
@@ -130,6 +161,41 @@ export function repairSeedCount(session: DemoState) {
       detail: `${seed.locationId}: ${stale.sku} had no stock record (expected ${stale.expected}, counted ${stale.counted ?? "not submitted"}). Open for a fresh ${seed.sku} count. Inventory unchanged.`,
     }, ...session.audit],
   };
+}
+
+// A matched physical reading closes the investigation without authorizing a stock change.
+// A correction still needs the normal approval and inventory-engine transaction.
+function updateCountException(draft: DemoState, count: CycleCount, actor: string, note: string) {
+  const at = now();
+  const resolved = count.status === "Resolved" || count.status === "Approved";
+  const issues = draft.exceptions.filter(item => item.type === "Cycle count variance" && item.status !== "Resolved" &&
+    (item.relatedRecord === count.id || (!item.relatedRecord && item.notes.startsWith(count.id + ":"))));
+  if (!issues.length && !resolved) {
+    const issue: ExceptionItem = {
+      id: id("EX"), type: "Cycle count variance", severity: "Low", status: "Open", owner: "Avery Moss",
+      relatedRecord: count.id, sku: count.sku, location: count.locationId, notes: `${count.id}: ${note}`,
+    };
+    draft.exceptions.unshift(issue);
+    issues.push(issue);
+  }
+  for (const issue of issues) {
+    issue.relatedRecord = count.id;
+    issue.history = [...(issue.history ?? []), { at, actor, action: count.status, note }];
+    if (resolved) {
+      issue.status = "Resolved";
+      issue.resolvedAt = at;
+      issue.resolution = note;
+      issue.nextAction = undefined;
+    } else {
+      issue.severity = count.status === "Pending approval" ? "High" : "Low";
+      issue.nextAction = count.status === "Pending approval" ? "Review the count variance for approval." : "Recount the physical stock.";
+    }
+  }
+}
+
+export function countReading(expected: number, qty: number): Pick<CycleCount, "expected" | "counted" | "variance" | "status"> {
+  const variance = qty - expected;
+  return { expected, counted: qty, variance, status: variance === 0 ? "Resolved" : Math.abs(variance) > 2 ? "Pending approval" : "Recount" };
 }
 
 export function DemoProvider({ children }: { children: React.ReactNode }) {
@@ -330,13 +396,33 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     mutate((draft) => { const target = draft.orders.find((item) => item.id === orderId)!; target.status = "Dispatched"; target.tracking.push({ at: now(), label: "Dispatched from NORTHLINE (simulated)" }); audit(draft, "Fulfillment", "Confirmed simulated dispatch", orderId, "Customer tracking updated; no real carrier record created"); if (draft.guide.active && draft.guide.kind === "fulfill") { draft.guide.step = 10; draft.guide.complete = true; } }, `${orderId} dispatched in this demonstration.`);
   };
   const submitCount = (countId: string, qty: number) => {
-    if (!allowed("Inventory", "Edit")) return notify("This role cannot submit counts.");
-    mutate((draft) => { const count = draft.counts.find((item) => item.id === countId)!; count.counted = qty; count.variance = qty - count.expected; count.status = Math.abs(count.variance) > 2 ? "Pending approval" : "Recount"; if (count.variance) draft.exceptions.unshift({ id: id("EX"), type: "Cycle count variance", severity: Math.abs(count.variance) > 2 ? "High" : "Low", status: "Open", owner: "Avery Moss", sku: count.sku, location: count.locationId, notes: `${count.id}: expected ${count.expected}, counted ${qty}. Inventory not changed pending approval.` }); audit(draft, "Cycle count", "Submitted physical count", count.id, `Expected ${count.expected}; counted ${qty}; inventory unchanged`); }, "Count recorded. Inventory was not overwritten.");
+    const reject = (message: string) => { notify(message); return false; };
+    if (!allowed("Inventory", "Edit")) return reject("This role cannot submit counts.");
+    if (!Number.isSafeInteger(qty) || qty < 0) return reject("Enter a whole number of pieces, including zero.");
+    const count = state.counts.find(item => item.id === countId);
+    if (!count || (count.status !== "Open" && count.status !== "Recount")) return reject("This count is not awaiting a reading.");
+    const bucket = state.balances.find(item => item.sku === count.sku && item.locationId === count.locationId);
+    if (!bucket) return reject("The counted bucket no longer exists.");
+    const reading = countReading(bucket.onHand, qty);
+    const detail = `Expected ${reading.expected}, counted ${qty}, variance ${reading.variance}. Inventory unchanged.`;
+    mutate(draft => {
+      const target = draft.counts.find(item => item.id === countId)!;
+      Object.assign(target, reading);
+      updateCountException(draft, target, actor.name, detail);
+      audit(draft, "Cycle count", count.status === "Recount" ? "Submitted physical recount" : "Submitted physical count", countId, detail);
+    }, reading.status === "Resolved" ? "Count matched. No inventory adjustment needed." : "Count recorded. Inventory was not overwritten.");
+    return true;
   };
   const approveCount = (countId: string) => {
     if (!allowed("Inventory", "Approve counts")) return notify("Count approval requires Inventory Controller or Owner access."); const count = state.counts.find((item) => item.id === countId); if (!count || count.counted === undefined || count.status !== "Pending approval") return notify("This count is not awaiting approval."); const bucket = state.balances.find((item) => item.sku === count.sku && item.locationId === count.locationId); if (!bucket) return notify("The counted bucket no longer exists.");
     const result = adjustInventory(state, { sku: count.sku, locationId: count.locationId, delta: count.counted - bucket.onHand, actor: actor.name, reason: "Approved cycle-count variance", reference: count.id, token: `count:${count.id}:approval`, authorized: true }); if (!result.ok || !result.model) return notify(result.message);
-    const draft = result.model as DemoState; draft.counts.find((item) => item.id === countId)!.status = "Approved"; audit(draft, "Cycle count", "Approved inventory correction", count.id, `${bucket.onHand} → ${count.counted}`); setState(draft); notify("Variance approved and append-only adjustment posted.");
+    const draft = result.model as DemoState;
+    const approved = draft.counts.find(item => item.id === countId)!;
+    approved.status = "Approved";
+    updateCountException(draft, approved, actor.name, `Approved correction from ${bucket.onHand} to ${count.counted} pcs.`);
+    audit(draft, "Cycle count", "Approved inventory correction", count.id, `${bucket.onHand} → ${count.counted}`);
+    setState(draft);
+    notify("Variance approved and append-only adjustment posted.");
   };
   const resolveException = (exceptionId: string, note: string) => { if (!allowed("Operations", "Edit") && !allowed("Inventory", "Edit")) return notify("This role cannot resolve exceptions."); if (!note.trim()) return notify("Add a resolution note before closing this exception."); mutate((draft) => { const exception = draft.exceptions.find((item) => item.id === exceptionId)!; exception.status = "Resolved"; exception.resolution = note; exception.history = [...(exception.history ?? []), { at: now(), actor: actor.name, action: "Resolved", note }]; audit(draft, "Exceptions", "Resolved operational exception", exceptionId, note); }, "Exception resolved with an audit note."); };
 

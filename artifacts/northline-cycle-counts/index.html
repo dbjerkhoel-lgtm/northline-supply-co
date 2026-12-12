@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Northline • Cycle count verification</title>
+<style>
+*{box-sizing:border-box}body{background:#091327;color:#f5f8ff;max-width:1290px;margin:auto;padding:3vw;font:16px/1.55 system-ui,sans-serif}a{color:#72eaff}
+header{border-top:3px solid #72eaff;padding-top:18px}small{color:#72eaff;letter-spacing:.14em}h1,h2,h3{line-height:1.13}h1{font-size:clamp(2rem,5vw,4rem);margin:.3em 0}h2{margin:2em 0 .4em}p{max-width:80ch;color:#c2d0eb}
+section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:15px}article{border:1px solid #35486a;padding:14px;background:#101f39;display:flex;flex-direction:column}h3{margin:0}article p{font-size:15px;margin:.6em 0 1em}article a{margin-top:auto}img{display:block;width:100%;height:auto}
+input{accent-color:#72eaff}label{display:inline-block;padding:12px 12px 12px 4px;cursor:pointer}input:checked+label{color:#72eaff;font-weight:bold}
+#large:checked~section{grid-template-columns:1fr}#large:checked~section .phone,#small:checked~section .desktop{display:none}
+</style>
+</head>
+<body>
+<header><small>NORTHLINE SUPPLY CO. / DEMONSTRATION</small>
+<h1>Cycle counts</h1>
+<a href="https://northline-preview.handsinthesmoke.com/admin/counts">Live version 13 ↗</a> &nbsp; · &nbsp; <a href="#approval">CC-118 proof</a> &nbsp; · &nbsp; <a href="#live">Live check</a>
+<p>Choose a width to compare captures. Open any image at full size.</p></header>
+<input id="small" type="radio" name="width" checked><label for="small">390px phone</label>
+<input id="large" type="radio" name="width"><label for="large">1440px desktop</label>
+<h2 id="recount">CC-117 · Recount</h2>
+<p>NL-FST-005 belongs at A-C03-R03-L01. The ledger already includes the four-piece correction from 672 to 668 in MV-260818. A new reading of 668 resolves the recount and EX-207 without deducting another four pieces.</p>
+<section><article><h3>Before · Version 12</h3><p>A-A02-R02-L01 appeared with variance −4 and no way to recount.</p>
+<a class="phone" href="cc117-before-390.png"><img loading="lazy" width="390" height="940" src="cc117-before-390.png" alt="Before · Version 12 at 390px"></a>
+<a class="desktop" href="cc117-before-1440.png"><img loading="lazy" width="1440" height="960" src="cc117-before-1440.png" alt="Before · Version 12 at 1440px"></a></article>
+<article><h3>After · Version 13 preview</h3><p>A-C03-R03-L01 has a quantity field and Submit Count.</p>
+<a class="phone" href="cc117-after-390.png"><img loading="lazy" width="390" height="940" src="cc117-after-390.png" alt="After · Version 13 preview at 390px"></a>
+<a class="desktop" href="cc117-after-1440.png"><img loading="lazy" width="1440" height="960" src="cc117-after-1440.png" alt="After · Version 13 preview at 1440px"></a></article>
+<article><h3>Location Buckets</h3><p>NL-FST-005 has 668 pieces on hand.</p>
+<a class="phone" href="cc117-bucket-390.png"><img loading="lazy" width="390" height="940" src="cc117-bucket-390.png" alt="Location Buckets at 390px"></a>
+<a class="desktop" href="cc117-bucket-1440.png"><img loading="lazy" width="1440" height="960" src="cc117-bucket-1440.png" alt="Location Buckets at 1440px"></a></article>
+<article><h3>Counted quantity</h3><p>Enter 668 and select Submit Count.</p>
+<a class="phone" href="cc117-entry-390.png"><img loading="lazy" width="390" height="940" src="cc117-entry-390.png" alt="Counted quantity at 390px"></a>
+<a class="desktop" href="cc117-entry-1440.png"><img loading="lazy" width="1440" height="960" src="cc117-entry-1440.png" alt="Counted quantity at 1440px"></a></article>
+<article><h3>Matched · Resolved</h3><p>Variance is zero. The ledger and physical balance are unchanged.</p>
+<a class="phone" href="cc117-resolved-390.png"><img loading="lazy" width="390" height="940" src="cc117-resolved-390.png" alt="Matched · Resolved at 390px"></a>
+<a class="desktop" href="cc117-resolved-1440.png"><img loading="lazy" width="1440" height="960" src="cc117-resolved-1440.png" alt="Matched · Resolved at 1440px"></a></article>
+<article><h3>Warehouse Floor</h3><p>After reset, submit 666. The difference of two keeps the recount open and clears the field for a new reading.</p>
+<a class="phone" href="cc117-floor-390.png"><img loading="lazy" width="390" height="940" src="cc117-floor-390.png" alt="Warehouse Floor at 390px"></a>
+<a class="desktop" href="cc117-floor-1440.png"><img loading="lazy" width="1440" height="960" src="cc117-floor-1440.png" alt="Warehouse Floor at 1440px"></a></article>
+<article><h3>Difference · Pending approval</h3><p>Submit 664. Approval posts one correction from 668 to 664. Reset restores the starting stock.</p>
+<a class="phone" href="cc117-escalated-390.png"><img loading="lazy" width="390" height="940" src="cc117-escalated-390.png" alt="Difference · Pending approval at 390px"></a>
+<a class="desktop" href="cc117-escalated-1440.png"><img loading="lazy" width="1440" height="960" src="cc117-escalated-1440.png" alt="Difference · Pending approval at 1440px"></a></article></section>
+<h2 id="approval">CC-118 · Approval in preview</h2>
+<p>The preview ran in isolated sessions. No test approvals were made on the public site.</p>
+<section><article><h3>1 · Check the balance</h3><p>NL-PPE-007 at A-B01-R01-L01 starts with 1,200 pieces.</p>
+<a class="phone" href="cc118-01-bucket-390.png"><img loading="lazy" width="390" height="940" src="cc118-01-bucket-390.png" alt="1 · Check the balance at 390px"></a>
+<a class="desktop" href="cc118-01-bucket-1440.png"><img loading="lazy" width="1440" height="960" src="cc118-01-bucket-1440.png" alt="1 · Check the balance at 1440px"></a></article>
+<article><h3>2 · Open Cycle Counts</h3><p>CC-118 starts Open with an empty quantity field.</p>
+<a class="phone" href="cc118-02-open-390.png"><img loading="lazy" width="390" height="940" src="cc118-02-open-390.png" alt="2 · Open Cycle Counts at 390px"></a>
+<a class="desktop" href="cc118-02-open-1440.png"><img loading="lazy" width="1440" height="960" src="cc118-02-open-1440.png" alt="2 · Open Cycle Counts at 1440px"></a></article>
+<article><h3>3 · Enter 12</h3><p>Use Counted quantity, then select Submit Count.</p>
+<a class="phone" href="cc118-03-entered-390.png"><img loading="lazy" width="390" height="940" src="cc118-03-entered-390.png" alt="3 · Enter 12 at 390px"></a>
+<a class="desktop" href="cc118-03-entered-1440.png"><img loading="lazy" width="1440" height="960" src="cc118-03-entered-1440.png" alt="3 · Enter 12 at 1440px"></a></article>
+<article><h3>4 · Pending approval</h3><p>The difference is −1,188. Stock remains at 1,200 and no movement has posted.</p>
+<a class="phone" href="cc118-04-submitted-390.png"><img loading="lazy" width="390" height="940" src="cc118-04-submitted-390.png" alt="4 · Pending approval at 390px"></a>
+<a class="desktop" href="cc118-04-submitted-1440.png"><img loading="lazy" width="1440" height="960" src="cc118-04-submitted-1440.png" alt="4 · Pending approval at 1440px"></a></article>
+<article><h3>5 · Approve variance</h3><p>Elena North approves. After reload, the status remains Approved.</p>
+<a class="phone" href="cc118-05-approved-390.png"><img loading="lazy" width="390" height="940" src="cc118-05-approved-390.png" alt="5 · Approve variance at 390px"></a>
+<a class="desktop" href="cc118-05-approved-1440.png"><img loading="lazy" width="1440" height="960" src="cc118-05-approved-1440.png" alt="5 · Approve variance at 1440px"></a></article>
+<article><h3>6 · Confirm 12 on hand</h3><p>One adjustment, TX-261001, records the change from 1,200 to 12. The audit entry references CC-118.</p>
+<a class="phone" href="cc118-06-bucket-390.png"><img loading="lazy" width="390" height="940" src="cc118-06-bucket-390.png" alt="6 · Confirm 12 on hand at 390px"></a>
+<a class="desktop" href="cc118-06-bucket-1440.png"><img loading="lazy" width="1440" height="960" src="cc118-06-bucket-1440.png" alt="6 · Confirm 12 on hand at 1440px"></a></article>
+<article><h3>7 · Reset Demo</h3><p>After reset and reload, CC-118 is Open again. The balance is 1,200 and the original movements are restored.</p>
+<a class="phone" href="cc118-07-reset-390.png"><img loading="lazy" width="390" height="940" src="cc118-07-reset-390.png" alt="7 · Reset Demo at 390px"></a>
+<a class="desktop" href="cc118-07-reset-1440.png"><img loading="lazy" width="1440" height="960" src="cc118-07-reset-1440.png" alt="7 · Reset Demo at 1440px"></a></article></section>
+<h2 id="live">Published demo · Version 13</h2>
+<p>Fresh visits to the public admin and Warehouse Floor screens confirmed both controls and both starting balances.</p>
+<section><article><h3>Live · Cycle Counts</h3><p>CC-117 is ready for a recount at 668. CC-118 is Open at 1,200. Existing sessions keep their own progress.</p>
+<a class="phone" href="live-counts-390.png"><img loading="lazy" width="390" height="940" src="live-counts-390.png" alt="Live · Cycle Counts at 390px"></a>
+<a class="desktop" href="live-counts-1440.png"><img loading="lazy" width="1440" height="960" src="live-counts-1440.png" alt="Live · Cycle Counts at 1440px"></a></article></section>
+<h2>Verification</h2>
+<p>A matching quantity resolves the count. Differences of one or two pieces request another reading. Larger differences require approval. Both screens check the current on-hand balance. Blank entries cannot submit. An explicit zero is valid. Negative and fractional entries are rejected. The existing submission and approval permissions still apply.</p>
+<p>The seeded recount, exception EX-207 and shift handoff now point to the same location. Returning tabs with the original incorrect CC-117 fixture get a one-time repair logged in the audit history. Existing CC-118 work stays intact.</p>
+<p>All 66 tests passed. TypeScript, ESLint and the production build passed. Chrome checks ran at 390 × 940 with touch emulation and 1440 × 960 on desktop. No physical phone was used. The preview checks included restricted roles, approval, reload, reset and repair of the original version 12 session. Live checks were read-only.</p>
+</body></html>
