@@ -149,6 +149,21 @@
 }
 
 @media screen and (min-width: 701px) {
+  .admin-app :is(.monitor-switcher, .management-switcher) {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    overflow: visible;
+  }
+  .admin-app :is(.monitor-switcher, .management-switcher) a {
+    min-width: 0;
+    padding-inline: 5px;
+    line-height: 1.25;
+    letter-spacing: .015em;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .admin-app .command-kpis > a { container-type: inline-size; overflow-wrap: anywhere; }
+  .admin-app .command-kpis > a b { font-size: clamp(1.5rem, 20cqi, 2.125rem); }
   .admin-app :is(.monitor-table, .monitor-table.ro-table, .management-table, .table-wrap table, .phase2-table table) { min-width: 0; }
   .admin-app :is(.monitor-table th button, .monitor-table td, .management-table th, .management-table td, .table-wrap th, .table-wrap td, .phase2-table th, .phase2-table td) {
     padding-inline: 8px;
@@ -174,6 +189,10 @@
   .admin-app .admin-main > header { flex-wrap: wrap; gap: 12px; }
   .admin-app .admin-main > header label { margin-left: auto; }
   .admin-app .management-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media screen and (min-width: 1150px) {
+  .admin-app .management-switcher { grid-template-columns: repeat(8, minmax(0, 1fr)); }
 }
 
 @media screen and (min-width: 1300px) {
