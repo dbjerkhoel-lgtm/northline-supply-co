@@ -10,6 +10,7 @@ import {DemandAdjustmentMonitor,InventoryMonitor,RoMonitor,WarehouseHealthMonito
 import {CommandDashboard,CostMonitor,CostSettingsWorkspace,DowntimeMonitor,EmployeeActivityMonitor,HotCallMonitor,ManagementExceptions,MaterialRiskTracker,PerformanceWorkspace,ShiftPassdownWorkspace,SupplierShipmentTracker} from "./management-center";
 import {WarehouseFloorNav,WarehouseV3Body} from "./warehouse-v3";
 import {piecesToSalesUnits} from "./quantity-model";
+import { HoloShift } from "./holo-shift";
 
 const nav=[['Products','/products'],['Industries','/industries'],['Services','/services'],['About','/about'],['Contact','/contact']];
 const guideSteps={move:["Enter Warehouse Floor","Open Move Material","Find or scan an LP","Choose the destination","Confirm the posted move","Open Command Center","Find the transaction","Review reconciled balances"],fulfill:["Open purchase order","Receive items","Confirm discrepancy","Complete putaway","Open customer order","Allocate stock","Pick lines","Pack carton","Dispatch","Verify tracking"]};
@@ -24,7 +25,83 @@ function PublicHeader(){const {state}=useDemo();return <><div className="announc
 function Footer(){return <footer className="public-footer"><div><Brand light/><p>Fictional regional wholesale distribution. Built to demonstrate connected commercial and warehouse operations.</p></div><div><b>EXPLORE</b><a href="/products">Product catalog</a><a href="/services">Distribution services</a><a href="/industries">Industries served</a></div><div><b>DEMO SYSTEMS</b><a href="/warehouse">Warehouse Floor</a><a href="/admin">Operations Command Center</a><a href="/admin/labels">Printable labels</a></div><div><b>NORTHLINE SUPPLY CO.</b><span>Fictional business demonstration</span><span>No orders, payments, or shipments are real.</span></div></footer>}
 function PublicSite(){const path=usePathname();let body:React.ReactNode;if(path==='/')body=<Home/>;else if(path==='/products')body=<Catalog/>;else if(path.startsWith('/products/'))body=<ProductDetail id={path.split('/')[2]}/>;else if(path==='/request-quote')body=<QuoteBuilder/>;else if(path==='/track-order')body=<TrackOrder/>;else if(path==='/industries')body=<Industries/>;else if(path==='/services')body=<Services/>;else if(path==='/about')body=<About/>;else if(path==='/contact')body=<Contact/>;else body=<NotFound/>;return <div className="public"><PublicHeader/>{body}<Footer/></div>}
 
-function Home(){const {state,startGuide}=useDemo();const featured=state.products.filter(p=>p.featured).slice(0,6);return <main><section className="hero"><img src="/northline-warehouse-hero.png" alt="Fictional NORTHLINE warehouse with organized racks and a team working safely"/><div className="hero-copy"><p className="eyebrow">REGIONAL WHOLESALE DISTRIBUTION</p><h1>{state.cms.heroTitle}</h1><p>{state.cms.heroBody}</p><div className="button-row"><a className="button amber" href="/products">BROWSE PRODUCTS <ArrowRight/></a><a className="button outline-light" href="/request-quote">REQUEST A QUOTE</a><a className="text-link light" href="/track-order">TRACK AN ORDER <ChevronRight/></a></div></div><div className="hero-index"><span>01</span><p>INVENTORY.<br/>MOVEMENT.<br/>CONTROL.</p></div></section><section className="category-band"><div><small>WHAT WE SUPPLY</small><h2>Six categories.<br/>One organized source.</h2></div>{[...new Set(state.products.map(p=>p.category))].map((c,i)=><a href={`/products?category=${encodeURIComponent(c)}`} key={c}><span>0{i+1}</span><b>{c}</b><ArrowRight/></a>)}</section><section className="split-feature"><div className="feature-image"><img src="/northline-receiving-scan.png" alt="Receiver safely scanning a fictional inbound carton"/><span>RECEIVING · QUALITY · PUTAWAY</span></div><div className="feature-copy"><p className="eyebrow dark">BUILT AROUND THE WORK</p><h2>Supply visibility from dock to dispatch.</h2><p>NORTHLINE connects customer demand to the physical work that fulfills it. Every receipt, reservation, pick, transfer, count, and dispatch updates the same authoritative records.</p><div className="proof-list"><article><b>01</b><h3>Traceable stock</h3><p>Every quantity change has an actor, reason, reference, and before/after balance.</p></article><article><b>02</b><h3>Scan-first execution</h3><p>Camera scanning where supported, with a reliable manual scanner fallback.</p></article><article><b>03</b><h3>Actionable oversight</h3><p>Exceptions lead to owners and resolution actions—not decorative warning badges.</p></article></div><a className="button dark" href="/services">EXPLORE CAPABILITIES</a></div></section><section className="featured-products section"><div className="section-head"><div><p className="eyebrow dark">READY TO ORDER</p><h2>Everyday supply. Commercial quantities.</h2></div><a className="text-link" href="/products">VIEW ALL 72 PRODUCTS <ArrowRight/></a></div><div className="product-grid">{featured.map(p=><ProductCard key={p.sku} p={p}/>)}</div></section><section className="demo-cta"><div><p className="eyebrow">INTERACTIVE BUSINESS DEMONSTRATION #4</p><h2>Don’t just view the dashboard. Run the operation.</h2><p>Follow real controls through a connected warehouse session. Your demo data stays isolated to this browser tab.</p></div><div className="journey-cards"><button onClick={()=>{startGuide('move');location.assign('/warehouse')}}><ScanLine/><span><b>SCAN & MOVE</b><small>Employee transfer → supervisor ledger</small></span><ArrowRight/></button><button onClick={()=>{startGuide('fulfill');location.assign('/admin/receiving')}}><PackageCheck/><span><b>RECEIVE TO FULFILL</b><small>Inbound PO → customer dispatch</small></span><ArrowRight/></button></div></section></main>}
+function Home() {
+  const { state, startGuide } = useDemo();
+  const featured = state.products.filter(p => p.featured).slice(0, 6);
+  const home = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const root = home.current;
+    if (!root || !('IntersectionObserver' in window)) return;
+    const sections = root.querySelectorAll<HTMLElement>('.future-reveal');
+    const observer = new IntersectionObserver(entries => {
+      for (const { target, isIntersecting } of entries) {
+        if (!isIntersecting) continue;
+        (target as HTMLElement).dataset.visible = 'true';
+        observer.unobserve(target);
+      }
+    }, { threshold: 0.10 });
+    for (const section of sections) {
+      section.dataset.visible = 'false';
+      observer.observe(section);
+    }
+    root.classList.add('future-motion-ready');
+    return () => observer.disconnect();
+  }, []);
+  return <main className="future-home" ref={home}>
+    <section className="future-hero" aria-labelledby="northline-title">
+      <div className="future-hero-copy">
+        <p className="future-hero-kicker"><span/> REGIONAL WHOLESALE DISTRIBUTION</p>
+        <h1 id="northline-title">{state.cms.heroTitle}</h1>
+        <p className="future-hero-tagline">INVENTORY. MOVEMENT. CONTROL.</p>
+      </div>
+      <div className="future-hero-visual"><HoloShift/></div>
+      <div className="future-hero-actions">
+        <p>{state.cms.heroBody}</p>
+        <div className="future-hero-links">
+          <a className="future-primary" href="/warehouse">WAREHOUSE FLOOR</a>
+          <a href="/products">BROWSE PRODUCTS</a>
+          <a href="/request-quote">REQUEST A QUOTE</a>
+          <a href="/track-order">TRACK AN ORDER</a>
+        </div>
+        <p className="future-disclosure">Seeded Northline records drive this independent replay. Fictional demonstration data.</p>
+      </div>
+    </section>
+    <section className="category-band future-reveal">
+      <div><small>WHAT WE SUPPLY</small><h2>Six categories.<br/>One organized source.</h2></div>
+      {[...new Set(state.products.map(p => p.category))].map(category => (
+        <a href={`/products?category=${encodeURIComponent(category)}`} key={category}><b>{category}</b></a>
+      ))}
+    </section>
+    <section className="split-feature future-reveal">
+      <div className="feature-image"><img loading="lazy" decoding="async" src="/northline-receiving-scan.png" alt="Receiver safely scanning a fictional inbound carton"/><span>RECEIVING · QUALITY · PUTAWAY</span></div>
+      <div className="feature-copy">
+        <p className="eyebrow dark">BUILT AROUND THE WORK</p>
+        <h2>Supply visibility from dock to dispatch.</h2>
+        <p>NORTHLINE connects customer demand to the physical work that fulfills it. Every receipt, reservation, pick, transfer, count, and dispatch updates the same authoritative records.</p>
+        <div className="proof-list">
+          <article><h3>Traceable stock</h3><p>Every quantity change has an actor, reason, reference, and before/after balance.</p></article>
+          <article><h3>Scan-first execution</h3><p>Camera scanning where supported, with a reliable manual scanner fallback.</p></article>
+          <article><h3>Actionable oversight</h3><p>Exceptions lead to owners and resolution actions.</p></article>
+        </div>
+        <a className="button dark" href="/services">EXPLORE CAPABILITIES</a>
+      </div>
+    </section>
+    <section className="featured-products section future-reveal">
+      <div className="section-head">
+        <div><p className="eyebrow dark">READY TO ORDER</p><h2>Everyday supply. Commercial quantities.</h2></div>
+        <a className="text-link" href="/products">VIEW ALL 72 PRODUCTS</a>
+      </div>
+      <div className="product-grid">{featured.map(p => <ProductCard key={p.sku} p={p}/>)}</div>
+    </section>
+    <section className="demo-cta future-reveal">
+      <div><p className="eyebrow">INTERACTIVE BUSINESS DEMONSTRATION #4</p><h2>Don’t just view the dashboard. Run the operation.</h2><p>Follow real controls through a connected warehouse session. Your demo data stays isolated to this browser tab.</p></div>
+      <div className="journey-cards">
+        <button onClick={() => { startGuide('move'); location.assign('/warehouse'); }}><ScanLine/><span><b>SCAN & MOVE</b><small>Employee transfer → supervisor ledger</small></span></button>
+        <button onClick={() => { startGuide('fulfill'); location.assign('/admin/receiving'); }}><PackageCheck/><span><b>RECEIVE TO FULFILL</b><small>Inbound PO → customer dispatch</small></span></button>
+      </div>
+    </section>
+  </main>;
+}
 function ProductArt({p}:{p:Product}){const icons:Record<string,React.ReactNode>={"Safety & PPE":<ShieldCheck/>,"Fasteners & Hardware":<Layers3/>,"Packaging Supplies":<Box/>,"Facility Maintenance":<House/>,"Tools & Accessories":<Factory/>,"Industrial Consumables":<Boxes/>};return <div className={`product-art cat-${p.category.split(' ')[0].toLowerCase()}`}><span>{icons[p.category]}</span><small>{p.sku}</small><i>{p.unit.toUpperCase()}</i></div>}
 function ProductCard({p}:{p:Product}){const {addCart,balanceFor,available}=useDemo();const pieces=balanceFor(p.sku).reduce((s,b)=>s+available(b),0),avail=Math.floor(piecesToSalesUnits(p,pieces)),threshold=Math.ceil(piecesToSalesUnits(p,p.reorder));return <article className="product-card"><a href={`/products/${p.id}`}><ProductArt p={p}/></a><div><small>{p.category}</small><a href={`/products/${p.id}`}><h3>{p.name}</h3></a><p>{p.sku} · {p.unit}</p><footer><span><b>{money(p.price)}</b><small>{avail>threshold?`${avail} ${p.unit.toLowerCase()} available`:avail?`Low stock · ${avail} ${p.unit.toLowerCase()}`:'Backorder'}</small></span><button aria-label={`Add ${p.name}`} onClick={()=>addCart(p.sku,1)}><Plus/></button></footer></div></article>}
 function Catalog(){const {state}=useDemo();const [q,setQ]=useState(''),[cat,setCat]=useState('All'),[sort,setSort]=useState('Featured');useEffect(()=>{const c=new URLSearchParams(location.search).get('category');if(c)setCat(c)},[]);const list=useMemo(()=>state.products.filter(p=>p.status==='Published'&&(cat==='All'||p.category===cat)&&(`${p.name} ${p.sku} ${p.description}`.toLowerCase().includes(q.toLowerCase()))).sort((a,b)=>sort==='Price low'?a.price-b.price:sort==='Price high'?b.price-a.price:a.name.localeCompare(b.name)),[state.products,q,cat,sort]);return <main><PageHero eyebrow="WHOLESALE CATALOG" title="Products selected for the work ahead." text="Browse 72 fictional commercial products with clear units, stock status, supplier, and storage requirements."/><section className="catalog-layout section"><aside><h3>Categories</h3>{['All',...new Set(state.products.map(p=>p.category))].map(c=><button className={cat===c?'active':''} key={c} onClick={()=>setCat(c)}>{c}<span>{c==='All'?state.products.length:state.products.filter(p=>p.category===c).length}</span></button>)}</aside><div><div className="catalog-tools"><label><Search/><input value={q} onChange={e=>setQ(e.target.value)} placeholder="Search product or SKU"/></label><select aria-label="Sort products" value={sort} onChange={e=>setSort(e.target.value)}><option>Featured</option><option>Price low</option><option>Price high</option></select><span>{list.length} PRODUCTS</span></div><div className="product-grid">{list.map(p=><ProductCard key={p.sku} p={p}/>)}</div></div></section></main>}
