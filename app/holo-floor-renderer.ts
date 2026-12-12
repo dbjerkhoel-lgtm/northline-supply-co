@@ -131,6 +131,8 @@ type Frame = {
   pointer: FloorPoint;
   viewId?: HoloFloorViewId;
   routeVariant?: number;
+  /** Only supplied by the opening sequence. Normal replay frames are fully built. */
+  bootMs?: number;
 };
 
 export function drawHoloFloor(ctx: CanvasRenderingContext2D, width: number, height: number, frame: Frame) {
@@ -184,7 +186,7 @@ export function drawHoloFloor(ctx: CanvasRenderingContext2D, width: number, heig
   // Far wall and its three dock bays. Only the replay's active bay lights up.
   panel([project(0,0), project(1,0), project(1,0,0.16), project(0,0,0.16)], '#142940', '#4b96b6');
   for (const [i,x] of [0.13,0.46,0.79].entries()) {
-    const on = frame.dock === i;
+    const on = frame.bootMs === undefined ? frame.dock === i : frame.bootMs >= 1260 + i * 120;
     const ink = on ? accent : '#40668a';
     panel([project(x,0,0.018), project(x+0.12,0,0.018), project(x+0.12,0,0.115), project(x,0,0.115)], on ? a(accent,0.21) : '#101f32', ink);
     const door = on ? 0.043 + 0.038 * Math.sin(Math.PI * frame.routeProgress) : 0.017;
@@ -212,8 +214,11 @@ export function drawHoloFloor(ctx: CanvasRenderingContext2D, width: number, heig
   }
   // Routing and drawing use these same obstacle bounds, so illuminated work
   // follows an aisle face rather than cutting across a rack footprint.
-  for (const box of geometry.obstacles) {
-      const { x, y, width: w, depth: d, height: top } = box;
+  for (const [index, box] of geometry.obstacles.entries()) {
+      const { x, y, width: w, depth: d } = box;
+      const raised = frame.bootMs === undefined ? 1 : Math.min(1, (frame.bootMs - 420 - index * 75) / 255);
+      if (raised <= 0) continue;
+      const top = box.height * (1 - (1 - raised) ** 3);
       const hot = [source, destination].some(p => p && Math.hypot(p.x-(x+w/2), p.y-(y+d/2)) < .17);
       const ink = hot ? '#71cee7' : rackInk;
       panel(rect(x,y,w,d), '#143849', '#35768b');

@@ -1,4 +1,4 @@
-import { Children, cloneElement, Fragment, isValidElement, type ComponentPropsWithoutRef, type ReactNode } from "react";
+import { Children, cloneElement, Fragment, isValidElement, useLayoutEffect, useRef, type ComponentPropsWithoutRef, type ReactNode } from "react";
 
 const intactText = /[+−-]?\$\d+(?:,\d{3})*(?:\.\d+)?|[\p{L}\p{N}]+(?:[-‐‑][\p{L}\p{N}]+)+/gu;
 const tableParts = new Set(["thead", "tbody", "tfoot", "tr", "th", "td"]);
@@ -31,5 +31,36 @@ function formatCells(children: ReactNode, inCell = false): ReactNode {
 }
 
 export function AdminTable({ children, ...props }: ComponentPropsWithoutRef<"table">) {
-  return <table {...props}>{formatCells(children)}</table>;
+  const ref = useRef<HTMLTableElement>(null);
+
+  useLayoutEffect(() => {
+    const table = ref.current;
+    const panel = table?.parentElement;
+    if (!table || !panel) return;
+
+    // Measure the same rows we display, including sort buttons, badges and open
+    // controls. The minimum width can change with a filter, font or zoom level.
+    const fit = () => {
+      if (window.matchMedia("(max-width: 700px)").matches) {
+        table.setAttribute("data-cards", "");
+        return;
+      }
+      const top = panel.scrollTop;
+      table.removeAttribute("data-cards");
+      if (table.offsetWidth > panel.clientWidth) table.setAttribute("data-cards", "");
+      panel.scrollTop = top;
+    };
+    fit();
+    const resize = new ResizeObserver(fit);
+    resize.observe(panel);
+    table.addEventListener("toggle", fit, true);
+    document.fonts.addEventListener("loadingdone", fit);
+    return () => {
+      resize.disconnect();
+      table.removeEventListener("toggle", fit, true);
+      document.fonts.removeEventListener("loadingdone", fit);
+    };
+  }, [children]);
+
+  return <table {...props} ref={ref}>{formatCells(children)}</table>;
 }

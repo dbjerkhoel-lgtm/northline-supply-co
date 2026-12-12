@@ -9,6 +9,7 @@ import "./admin-future.css";
 import "./admin-table-fit.css";
 import "./admin-round2-layout.css";
 import "./round2-card-fit.css";
+import "./northline-boot.css";
 
 export const metadata: Metadata = {
   title: "NORTHLINE SUPPLY CO. · Inventory. Movement. Control.",

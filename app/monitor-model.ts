@@ -1,6 +1,6 @@
 import type { DemoState } from "./demo-context";
 import type { Location, ReplenishmentOrder } from "./demo-data";
-import { availableQuantity } from "./inventory-engine";
+import { availableQuantity, plateCoverage } from "./inventory-engine";
 
 export type InventoryMonitorRow = {
   id: string; kind: "LP" | "Unassigned"; sku: string; description: string; quantity: number;
@@ -36,10 +36,8 @@ export function inventoryRows(state: DemoState): InventoryMonitorRow[] {
   });
 
   const unassigned: InventoryMonitorRow[] = state.balances.flatMap((bucket) => {
-    const associated = state.licensePlates
-      .filter((lp) => lp.sku === bucket.sku && lp.locationId === bucket.locationId && lp.status !== "Depleted")
-      .reduce((sum, lp) => sum + lp.currentQty, 0);
-    const quantity = Math.max(0, bucket.onHand + bucket.inTransit - associated);
+    const covered = plateCoverage(state, bucket);
+    const quantity = Math.max(0, bucket.onHand - covered.onHand) + Math.max(0, bucket.inTransit - covered.inTransit);
     if (!quantity) return [];
     const product = state.products.find((item) => item.sku === bucket.sku);
     const location = state.locations.find((item) => item.id === bucket.locationId);

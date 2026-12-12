@@ -3,7 +3,6 @@
   .admin-app :is(.monitor-table-wrap, .management-table-wrap, .table-wrap, .phase2-table) {
     min-inline-size: 0;
     max-inline-size: 100%;
-    overflow-x: auto;
   }
 
   .admin-app :is(.monitor-table-wrap, .management-table-wrap, .table-wrap, .phase2-table) :is(th, td) {
@@ -39,16 +38,112 @@
     overflow: visible;
     text-overflow: clip;
   }
+  /* Leave room for the last column before switching to record cards. */
+  .admin-app :is(.management-table, .monitor-table):not([data-cards]):has(th:nth-child(10)) :is(td, .management-table th) {
+    padding-inline: 5px;
+  }
 }
 
-@media screen and (max-width: 700px) {
-  .admin-app .monitor-table-wrap thead tr { grid-template-columns: repeat(2, minmax(min-content, 1fr)); }
-
-  .admin-app :is(.monitor-table-wrap, .management-table-wrap, .table-wrap, .phase2-table) tbody tr {
-    grid-template-columns: repeat(2, minmax(min-content, 1fr));
+@media screen {
+  /* The same table becomes rows of labeled fields when native columns no
+     longer fit. Flex wrapping keeps long identifiers and actions intact. */
+  .admin-app table[data-cards] {
+    display: block;
+    inline-size: 100%;
+    min-inline-size: 0;
+    background: transparent;
   }
 
-  .admin-app :is(.monitor-table-wrap, .management-table-wrap, .table-wrap, .phase2-table) td:has(> button, > details) {
-    grid-column: 1 / -1;
+  .admin-app table[data-cards] thead {
+    display: block;
+    padding: 6px;
+    background: #e7eff8;
+    margin-block-end: 8px;
   }
+
+  /* Passive headings repeat as field labels. Keep them for assistive
+     technology and leave interactive column headings in the normal flow. */
+  .admin-app table[data-cards]:has(tbody tr) thead:not(:has(button)) {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    padding: 0;
+    border: 0;
+  }
+
+  .admin-app table[data-cards] :is(thead, tbody) tr {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .admin-app table[data-cards] th {
+    display: block;
+    position: static;
+    flex: 1 1 9rem;
+    min-inline-size: min-content;
+    inline-size: auto;
+    color: #365473;
+    border: 0;
+    background: transparent;
+  }
+
+  .admin-app table[data-cards] th button {
+    color: inherit;
+    min-height: 44px;
+    padding: 8px 7px;
+  }
+  .admin-app table[data-cards] th button span { color: #5a4394; }
+  .admin-app table[data-cards] th button:hover { background: #d7e5f1; }
+
+  .admin-app table[data-cards] tbody {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .admin-app table[data-cards] tbody tr {
+    padding: 7px;
+    border: 1px solid #c4d5e7;
+    border-top: 3px solid #80c5d8;
+    border-radius: 5px;
+  }
+
+  .admin-app table[data-cards] tbody td {
+    display: block;
+    flex: 1 1 9rem;
+    min-inline-size: min-content;
+    max-inline-size: 100%;
+    inline-size: auto;
+    height: auto;
+    padding: 6px 7px;
+    border: 0;
+    text-align: left;
+  }
+  .admin-app table[data-cards] tbody td:first-child { border-bottom: 0; padding-block: 6px; }
+
+  .admin-app table[data-cards] td::before {
+    content: attr(data-label);
+    display: block;
+    color: #516d8b;
+    font: 750 .75rem/1.4 system-ui, sans-serif;
+    text-transform: uppercase;
+    letter-spacing: .01em;
+    margin-bottom: 3px;
+  }
+
+  .admin-app table[data-cards] td:has(> button, > details) { flex-basis: 100%; }
+  .admin-app table[data-cards] td :is(button, summary, select) { min-height: 44px; }
+  .admin-app table[data-cards] td button { margin-inline: 0; }
+  .admin-app table[data-cards] td :is(.risk-severity, .status, .priority) { max-width: 100%; width: fit-content; }
+  /* A marked-up code inside an audit badge must wrap with its surrounding words. */
+  .admin-app table[data-cards] td .status { display: inline-block; white-space: normal; }
+  .admin-app table[data-cards] td:has(> button + button) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .admin-app table[data-cards] td:has(> button + button)::before { flex-basis: 100%; }
+  .admin-app table[data-cards] td:has(> button + button) button { flex: 1 1 8rem; width: auto; }
 }

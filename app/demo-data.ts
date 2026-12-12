@@ -178,8 +178,10 @@ export const initialExceptions:ExceptionItem[]=[
  {id:"EX-206",type:"Low stock",severity:"Medium",status:"Open",owner:"Rina Patel",sku:"NL-CON-001",location:"A-C01-R01-L01",notes:"Available quantity below reorder threshold; open PO due in two days."},
 ];
 
+const countFace = locations.find((location) => location.id === "A-B01-R01-L01")!;
+const countBucket = initialBalances.find((bucket) => bucket.locationId === countFace.id && bucket.sku === countFace.assignedSku)!;
 export const initialCounts:CycleCount[]=[
- {id:"CC-118",locationId:"A-B01-R01-L01",sku:"NL-PKG-004",expected:initialBalances.find(b=>b.sku==="NL-PKG-004")?.onHand??24,status:"Open",assignee:"Avery Moss"},
+ {id:"CC-118",locationId:countBucket.locationId,sku:countBucket.sku,expected:countBucket.onHand,status:"Open",assignee:"Avery Moss"},
  {id:"CC-117",locationId:"A-A02-R02-L01",sku:"NL-FST-005",expected:22,counted:18,variance:-4,status:"Recount",assignee:"Theo Grant"},
 ];
 

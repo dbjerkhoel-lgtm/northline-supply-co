@@ -71,7 +71,16 @@
   .admin-app .admin-fit-input[data-wrap-value]:focus-within > .admin-fit-input-copy { visibility: hidden; }
 }
 
-@media screen and (min-width: 701px) {
+/* A tablet still has the desktop sidebar. Keep the title and filters above
+   the table instead of reserving a full desktop toolbar beside the copy. */
+@media screen and (min-width: 701px) and (width < 64rem) {
+  .admin-app .management-toolbar { display: flex; flex-wrap: wrap; }
+  .admin-app .management-toolbar > label { flex: 1 0 100%; min-width: 0; }
+  .admin-app .management-toolbar > select { flex: 1 1 12rem; }
+  .admin-app .monitor-head-actions { justify-content: start; width: 100%; }
+}
+
+@media screen and (min-width: 64rem) {
   .admin-app :is(.management-head, .monitor-head):has(> :nth-child(2)) {
     grid-template-columns: minmax(0, 1fr) max-content;
   }

@@ -1,8 +1,17 @@
 import type { DemoState } from "./demo-context";
-import type { MaterialPlan } from "./demo-data";
+import { initialReplenishmentOrders, type MaterialPlan, type ReplenishmentOrder } from "./demo-data";
 import { availableQuantity } from "./inventory-engine";
 
 export const DEMO_OPERATING_TIME = "2026-10-09T09:30:00.000Z";
+const seededOrders = new Set(initialReplenishmentOrders.map(order => order.id));
+
+// Seeded work belongs to the fixed shift snapshot. Session orders carry real
+// creation timestamps. Both views must compare timestamps on the same timeline.
+export function roElapsedMinutes(order: Pick<ReplenishmentOrder, "id" | "createdAt">, now = Date.now()) {
+  const asOf = seededOrders.has(order.id) ? Date.parse(DEMO_OPERATING_TIME) : now;
+  return Math.max(0, Math.round((asOf - Date.parse(order.createdAt)) / 60_000));
+}
+
 export type RiskSeverity = "Critical" | "At Risk" | "Covered" | "Insufficient Data";
 export type RiskInbound = { id: string; kind: "RO" | "Supplier shipment" | "Trailer"; quantity: number; eta: string; status: string };
 export type MaterialRisk = {

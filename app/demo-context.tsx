@@ -111,6 +111,27 @@ type ContextValue = {
 const Context = createContext<ContextValue | null>(null);
 const storageKey = "northline-supply-demo-v6";
 
+// Repair only the old, impossible seed pairing. A quantity submitted for the
+// wrong part is evidence, not permission to change stock for a different part.
+export function repairSeedCount(session: DemoState) {
+  const seed = initialCounts.find((item) => item.id === "CC-118")!;
+  const stale = session.counts.find((item) => item.id === seed.id && item.locationId === seed.locationId &&
+    item.sku === "NL-PKG-004" && item.expected === 2070 && item.status !== "Approved");
+  if (!stale || session.balances.some((row) => row.locationId === stale.locationId && row.sku === stale.sku)) return session;
+  const bucket = session.balances.find((row) => row.locationId === seed.locationId && row.sku === seed.sku);
+  if (!bucket) return session;
+  const repaired = { ...seed, expected: bucket.onHand, assignee: stale.assignee };
+  return {
+    ...session,
+    counts: session.counts.map((item) => item === stale ? repaired : item),
+    audit: [{
+      id: id("AUD"), at: now(), actor: "Demo system", area: "Cycle count", record: seed.id,
+      action: "Corrected seeded count assignment",
+      detail: `${seed.locationId}: ${stale.sku} had no stock record (expected ${stale.expected}, counted ${stale.counted ?? "not submitted"}). Open for a fresh ${seed.sku} count. Inventory unchanged.`,
+    }, ...session.audit],
+  };
+}
+
 export function DemoProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<DemoState>(() => clone(initialState));
   const [ready, setReady] = useState(false);
@@ -119,7 +140,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     // Session hydration is intentionally client-only; every browser tab owns an isolated demo copy.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    try { const raw = sessionStorage.getItem(storageKey); if (raw) { const parsed = JSON.parse(raw); if (parsed.schemaVersion === 6) setState(parsed); } } catch {}
+    try { const raw = sessionStorage.getItem(storageKey); if (raw) { const parsed = JSON.parse(raw); if (parsed.schemaVersion === 6) setState(repairSeedCount(parsed)); } } catch {}
     setReady(true);
   }, []);
   useEffect(() => { if (ready) try { sessionStorage.setItem(storageKey, JSON.stringify(state)); } catch {} }, [state, ready]);

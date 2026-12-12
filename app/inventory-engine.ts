@@ -44,6 +44,25 @@ export const availableQuantity = (bucket: Balance) =>
 
 export const networkQuantity = (bucket: Balance) => bucket.onHand + bucket.inTransit;
 
+// A label identifies stock already included in its bucket. A count of loose
+// pieces cannot tell us which LP to shrink, or release any trailer custody.
+export function plateCoverage(model: InventoryModel, bucket: Balance) {
+  let onHand = 0, inTransit = 0;
+  for (const lp of model.licensePlates) {
+    if (lp.sku !== bucket.sku || lp.locationId !== bucket.locationId || lp.status === "Depleted") continue;
+    if (lp.status === "In transit") inTransit += lp.currentQty;
+    else onHand += lp.currentQty;
+  }
+  return { onHand, inTransit };
+}
+
+function coverageIssue(model: InventoryModel, bucket: Balance, nextOnHand: number) {
+  const covered = plateCoverage(model, bucket).onHand;
+  return nextOnHand < covered
+    ? `Active LPs account for ${covered} pcs at ${bucket.locationId}. Verify the labels and move or split the affected LPs before reducing stock below ${covered} pcs.`
+    : "";
+}
+
 export function physicalCapacity(location: Location, product: Product) {
   const palletSlots = Math.max(
     1,
@@ -336,10 +355,7 @@ export function createLicensePlate(
   const model = clone(current);
   const bucket = model.balances.find((item) => item.sku === input.sku && item.locationId === input.source);
   if (!bucket) return { ok: false, message: "No authoritative stock bucket matches that SKU and source." };
-  const associated = model.licensePlates
-    .filter((lp) => lp.sku === input.sku && lp.locationId === input.source && lp.status !== "Depleted")
-    .reduce((sum, lp) => sum + lp.currentQty, 0);
-  const unassociated = Math.max(0, bucket.onHand - associated);
+  const unassociated = Math.max(0, bucket.onHand - plateCoverage(model, bucket).onHand);
   if (!Number.isFinite(input.quantity) || input.quantity <= 0 || input.quantity > unassociated) {
     return { ok: false, message: `Only ${unassociated} unassociated pieces are available for a new LP.` };
   }
@@ -438,6 +454,8 @@ export function adjustInventory(
   if (bucket.onHand + input.delta < bucket.reserved + bucket.held + bucket.picked) {
     return { ok: false, message: "Adjustment would make committed stock exceed on-hand quantity." };
   }
+  const issue = coverageIssue(model, bucket, bucket.onHand + input.delta);
+  if (issue) return { ok: false, message: issue };
   const before = bucket.onHand;
   bucket.onHand += input.delta;
   bucket.lastMovement = timestamp(input.at);
@@ -720,6 +738,10 @@ export function postBucketTransfer(
     : input.allowReserved ? source.onHand - source.held - source.picked : availableQuantity(source);
   if (available < input.quantity) return { ok: false, message: `Only ${Math.max(0, available)} pieces can be moved.` };
   const destination = bucketFor(model, input.sku, input.destination);
+  if (source !== destination) {
+    const custodyIssue = coverageIssue(model, source, source.onHand - input.quantity);
+    if (custodyIssue) return { ok: false, message: custodyIssue };
+  }
   const beforeSource = source.onHand;
   const beforeDestination = destination.onHand;
   source.onHand -= input.quantity;
@@ -835,12 +857,18 @@ export function reconcileInventory(model: InventoryModel) {
     if (bucket.reserved + bucket.held + bucket.picked > bucket.onHand) {
       errors.push(`${bucket.sku}@${bucket.locationId} commitments exceed on-hand.`);
     }
+    const covered = plateCoverage(model, bucket);
+    if (covered.onHand > bucket.onHand) {
+      errors.push(`${bucket.sku} at ${bucket.locationId}: LPs claim ${covered.onHand} pcs but only ${bucket.onHand} pcs are on hand.`);
+    }
+    if (covered.inTransit > bucket.inTransit) {
+      errors.push(`${bucket.sku} at ${bucket.locationId}: LPs claim ${covered.inTransit} pcs but only ${bucket.inTransit} pcs are in transit.`);
+    }
   }
   for (const lp of model.licensePlates) {
     const bucket = model.balances.find((item) => item.sku === lp.sku && item.locationId === lp.locationId);
     if (!bucket) errors.push(`${lp.id} has no matching bucket.`);
     if (lp.currentQty < 0 || lp.currentQty > lp.originalQty) errors.push(`${lp.id} quantity lineage is invalid.`);
-    if (lp.status === "In transit" && (bucket?.inTransit ?? 0) < lp.currentQty) errors.push(`${lp.id} exceeds in-transit custody.`);
   }
   const bySku = new Map<string, number>();
   for (const bucket of model.balances) {

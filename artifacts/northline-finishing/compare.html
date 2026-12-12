@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Northline · Release evidence</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#081124;color:#e6f2ff;font:16px/1.55 system-ui,sans-serif}
+main{max-width:1450px;padding:clamp(14px,3vw,48px);margin:auto}
+header{display:flex;align-items:center;gap:32px;justify-content:space-between;flex-wrap:wrap}
+header div{max-width:39rem}
+video{height:min(49vh,450px);max-width:90%;margin:0 auto;border:1px solid #28446b;border-radius:12px;background:#040b18}
+p{color:#b7cce7}
+small{color:#89eaff;font-weight:720;letter-spacing:.13em}
+h1{font-size:clamp(1.8rem,3.6vw,3.25rem);line-height:1.08;letter-spacing:-.04em;margin:.45em 0}
+nav{display:flex;gap:16px;flex-wrap:wrap;padding:22px 0;margin-top:22px;border-top:1px solid #28446b}
+select{display:block;min-height:46px;max-width:100%;font:inherit;color:inherit;background:#172a44;padding:7px 12px;border-radius:6px;border:1px solid #6082af}
+label{color:#cae6ff;font-weight:650;max-width:100%}
+figure{margin:0;min-width:0}
+figcaption{padding:12px 0;font-weight:700}
+#panel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+img{display:block;width:100%;max-width:var(--width);height:auto}
+a{color:#91e9ff}
+@media(max-width:620px){#panel{grid-template-columns:1fr}nav{gap:12px}}
+</style>
+<main>
+<header>
+<div>
+<small>NORTHLINE SUPPLY CO. · FICTIONAL DEMO</small>
+<h1>Warehouse release review</h1>
+<p>Watch the first visit at 390px. Use the screen and width selectors to compare the same route before and after the release. Open either image to inspect it at full size.</p>
+<p>On Hot Calls, check the full Assign and Escalate buttons. The 1024px view shows where the previous table lost its last column. At 390px, all fields now appear in labeled rows.</p>
+<a href="https://northline-preview.handsinthesmoke.com/">Open the public demo</a>
+</div>
+<video src="northline-boot-390.webm" controls playsinline muted preload="auto" aria-label="Northline opening sequence recorded in a 390 by 844 Chrome viewport"></video>
+</header>
+<nav>
+<label>Screen<select id="route"><option value="admin-management-hot-calls">Hot Calls</option><option value="admin-monitors-adjustments">Demand Adjustments</option><option value="admin-management-material-risk">Material Risk</option><option value="admin-monitors-inventory">Inventory Monitor</option></select></label>
+<label>Width<select id="width"><option>390</option><option>1440</option><option>1024</option><option>1152</option></select></label>
+</nav>
+<div id="panel"></div>
+</main>
+<script>
+const route=document.querySelector('#route'),width=document.querySelector('#width'),panel=document.querySelector('#panel')
+function show(){
+  panel.style.setProperty('--width',width.value+'px')
+  const name=route.selectedOptions[0].text
+  panel.replaceChildren(...['Before','After'].map(stage=>{
+    const fig=document.createElement('figure'),caption=document.createElement('figcaption'),link=document.createElement('a'),img=new Image()
+    img.alt=caption.textContent=stage+' · '+name+' · '+width.value+'px'
+    img.src=link.href=route.value+'-'+width.value+'-'+stage.toLowerCase()+'.png'
+    link.append(img)
+    fig.append(caption,link)
+    return fig
+  }))
+}
+route.onchange=width.onchange=show
+show()
+</script>
+</html>

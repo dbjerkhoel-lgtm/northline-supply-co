@@ -132,8 +132,13 @@ export function HoloShift() {
     element.addEventListener('holo-redraw', redraw);
     window.addEventListener('scroll', trackScroll, { passive: true });
     paint(performance.now());
-    if (playing) request = requestAnimationFrame(tick);
+    // Keep a ready first frame beneath the intro without animating two floors.
+    const boot = document.querySelector('.nl-boot[open]');
+    const play = () => { last = 0; request = requestAnimationFrame(tick); };
+    if (playing && boot) boot.addEventListener('close', play, { once: true });
+    else if (playing) play();
     return () => {
+      boot?.removeEventListener('close', play);
       cancelAnimationFrame(request);
       visibility.disconnect();
       element.removeEventListener('holo-redraw', redraw);
