@@ -1,0 +1,86 @@
+@media screen {
+  .admin-app :is(.management-head, .monitor-head) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* On headers without actions, the only child is the copy, never a toolbar. */
+  .admin-app :is(.management-head, .monitor-head) > :first-child {
+    display: grid;
+    align-content: start;
+    gap: 8px;
+    min-inline-size: 0;
+  }
+
+  .admin-app :is(.management-head, .monitor-head) :is(p, h1) { margin: 0; }
+  .admin-app :is(.management-head, .monitor-head) h1 { line-height: 1.15; }
+
+  .admin-app :is(.management-head, .monitor-head) > :nth-child(2) {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .admin-app :is(.management-head, .monitor-head, .admin-head, .phase2-admin-head) :is(button, .mgmt-button, .admin-button) {
+    flex: none;
+    inline-size: max-content;
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+
+  .admin-app :is(.management-head, .monitor-head, .admin-head, .phase2-admin-head) :is(button, .mgmt-button, .admin-button) svg {
+    flex: none;
+  }
+
+  .admin-app :is(.management-form, .passdown-form, .downtime-create, .exception-actions, .inline-management-action, .management-drawer) button,
+  .admin-app :is(.management-table, .table-wrap, .phase2-table, .monitor-table) td button {
+    min-inline-size: max-content;
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+
+  .admin-app :is(.record-grid, .report-grid, .team-grid, .location-grid, .settings-card, .button-row, .suggestion-row, .warehouse-tabs, .monitor-pager, .count-card) button {
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+
+  .admin-app .passdown-form > label:has(> .admin-fit-input) { grid-column: 1 / -1; }
+  .admin-app .admin-fit-input {
+    display: grid;
+    align-items: stretch;
+    grid-template-columns: minmax(0, 1fr);
+    min-inline-size: 0;
+    flex: 1 1 0;
+  }
+  .admin-app .admin-fit-input > :is(input, .admin-fit-input-copy) { grid-area: 1 / 1; }
+  .admin-app .admin-fit-input > input { inline-size: 100%; block-size: 100%; }
+  .admin-app .admin-fit-input > input::placeholder,
+  .admin-app .admin-fit-input[data-wrap-value] > input:not(:focus) { color: transparent; }
+  .admin-app .admin-fit-input-copy {
+    align-self: center;
+    padding: 8px 10px;
+    font-size: .875rem;
+    line-height: 1.4;
+    color: #172b45;
+    overflow-wrap: anywhere;
+    pointer-events: none;
+    z-index: 1;
+  }
+  .admin-app .admin-fit-input-copy[data-placeholder] { color: #536780; font-weight: 400; }
+  .admin-app .admin-fit-input[data-wrap-value]:focus-within > .admin-fit-input-copy { visibility: hidden; }
+}
+
+@media screen and (min-width: 701px) {
+  .admin-app :is(.management-head, .monitor-head):has(> :nth-child(2)) {
+    grid-template-columns: minmax(0, 1fr) max-content;
+  }
+}
+
+@media screen and (max-width: 700px) {
+  .admin-app .admin-head:has(> div > .admin-button) {
+    flex-direction: column;
+    align-items: start;
+    gap: 12px;
+  }
+}

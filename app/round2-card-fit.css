@@ -1,0 +1,31 @@
+.admin-app .customer-directory article {
+  min-inline-size: 0;
+}
+
+.admin-app .customer-email {
+  overflow-wrap: anywhere;
+}
+
+.public .catalog-layout > aside {
+  min-inline-size: 0;
+}
+
+.public .catalog-layout > aside > button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: center;
+  padding-inline: 12px;
+  text-align: start;
+}
+
+.public .catalog-layout > aside > button > span {
+  justify-self: end;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.floor-app .route-switcher > span {
+  flex: none;
+  inline-size: auto;
+  white-space: nowrap;
+}

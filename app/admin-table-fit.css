@@ -1,0 +1,54 @@
+/* Protect table text while preserving the native rows, controls, and sort headers. */
+@media screen {
+  .admin-app :is(.monitor-table-wrap, .management-table-wrap, .table-wrap, .phase2-table) {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow-x: auto;
+  }
+
+  .admin-app :is(.monitor-table-wrap, .management-table-wrap, .table-wrap, .phase2-table) :is(th, td) {
+    white-space: normal;
+  }
+
+  .admin-app :is(.monitor-table-wrap, .management-table-wrap, .table-wrap, .phase2-table) :is(th, td, th button, td *) {
+    overflow-wrap: normal;
+    word-break: normal;
+    hyphens: none;
+  }
+
+  .admin-app .admin-table-token {
+    display: inline-block;
+    white-space: nowrap;
+  }
+
+  .admin-app :is(.monitor-table-wrap, .management-table-wrap, .table-wrap, .phase2-table) :is(th button, td button, td summary) {
+    min-inline-size: max-content;
+    white-space: nowrap;
+  }
+}
+
+@media screen and (min-width: 701px) {
+  .admin-app :is(.monitor-table-wrap, .management-table-wrap, .table-wrap, .phase2-table) > table {
+    table-layout: auto;
+    inline-size: 100%;
+    min-inline-size: min-content;
+  }
+
+  .admin-app :is(.monitor-table-wrap, .management-table-wrap, .table-wrap, .phase2-table) td {
+    max-inline-size: none;
+    overflow: visible;
+    text-overflow: clip;
+  }
+}
+
+@media screen and (max-width: 700px) {
+  .admin-app .monitor-table-wrap thead tr { grid-template-columns: repeat(2, minmax(min-content, 1fr)); }
+
+  .admin-app :is(.monitor-table-wrap, .management-table-wrap, .table-wrap, .phase2-table) tbody tr {
+    grid-template-columns: repeat(2, minmax(min-content, 1fr));
+  }
+
+  .admin-app :is(.monitor-table-wrap, .management-table-wrap, .table-wrap, .phase2-table) td:has(> button, > details) {
+    grid-column: 1 / -1;
+  }
+}
