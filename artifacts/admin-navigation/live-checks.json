@@ -1,0 +1,1134 @@
+[
+  {
+    "width": 390,
+    "person": 1,
+    "links": [
+      {
+        "label": "Command",
+        "href": "/admin/command"
+      },
+      {
+        "label": "Work Queue",
+        "href": "/admin/work-queue"
+      },
+      {
+        "label": "Route ROs",
+        "href": "/admin/replenishment-orders"
+      },
+      {
+        "label": "Receiving",
+        "href": "/admin/receiving"
+      },
+      {
+        "label": "Fulfillment",
+        "href": "/admin/fulfillment"
+      },
+      {
+        "label": "Exceptions",
+        "href": "/admin/exceptions"
+      },
+      {
+        "label": "24h Material Risk",
+        "href": "/admin/management/material-risk"
+      },
+      {
+        "label": "Supplier Shipments",
+        "href": "/admin/management/supplier-shipments"
+      },
+      {
+        "label": "Hot Calls",
+        "href": "/admin/management/hot-calls"
+      },
+      {
+        "label": "RO & Dock Performance",
+        "href": "/admin/management/performance"
+      },
+      {
+        "label": "Exceptions & Escalations",
+        "href": "/admin/management/exceptions"
+      },
+      {
+        "label": "Employee Activity",
+        "href": "/admin/management/employee-activity"
+      },
+      {
+        "label": "Shift Pass-Down",
+        "href": "/admin/management/shift-passdown"
+      },
+      {
+        "label": "Downtime",
+        "href": "/admin/management/downtime"
+      },
+      {
+        "label": "Operational Cost",
+        "href": "/admin/management/costs"
+      },
+      {
+        "label": "Inventory Monitor",
+        "href": "/admin/monitors/inventory"
+      },
+      {
+        "label": "RO Monitor",
+        "href": "/admin/monitors/ro"
+      },
+      {
+        "label": "Demand Adjustments",
+        "href": "/admin/monitors/adjustments"
+      },
+      {
+        "label": "Warehouse Health",
+        "href": "/admin/monitors/warehouse-health"
+      },
+      {
+        "label": "Inventory",
+        "href": "/admin/inventory"
+      },
+      {
+        "label": "License Plates",
+        "href": "/admin/license-plates"
+      },
+      {
+        "label": "Location Buckets",
+        "href": "/admin/buckets"
+      },
+      {
+        "label": "Locations",
+        "href": "/admin/locations"
+      },
+      {
+        "label": "Transactions",
+        "href": "/admin/transfers"
+      },
+      {
+        "label": "Trailers",
+        "href": "/admin/trailers"
+      },
+      {
+        "label": "Inventory Control",
+        "href": "/admin/inventory-control"
+      },
+      {
+        "label": "Cycle Counts",
+        "href": "/admin/counts"
+      },
+      {
+        "label": "Purchase Replenishment",
+        "href": "/admin/replenishment"
+      },
+      {
+        "label": "Products",
+        "href": "/admin/products"
+      },
+      {
+        "label": "Suppliers",
+        "href": "/admin/suppliers"
+      },
+      {
+        "label": "Customers",
+        "href": "/admin/customers"
+      },
+      {
+        "label": "Orders",
+        "href": "/admin/orders"
+      },
+      {
+        "label": "Purchasing",
+        "href": "/admin/purchasing"
+      },
+      {
+        "label": "Team & Access",
+        "href": "/admin/team"
+      },
+      {
+        "label": "Reports",
+        "href": "/admin/reports"
+      },
+      {
+        "label": "Material Audit",
+        "href": "/admin/material-audit"
+      },
+      {
+        "label": "Activity & Audit",
+        "href": "/admin/audit"
+      },
+      {
+        "label": "Cost Settings",
+        "href": "/admin/management/cost-settings"
+      },
+      {
+        "label": "Website CMS",
+        "href": "/admin/cms"
+      },
+      {
+        "label": "Settings",
+        "href": "/admin/settings"
+      },
+      {
+        "label": "Printable Labels",
+        "href": "/admin/labels"
+      }
+    ]
+  },
+  {
+    "width": 390,
+    "person": 2,
+    "links": [
+      {
+        "label": "Command",
+        "href": "/admin/command"
+      },
+      {
+        "label": "Work Queue",
+        "href": "/admin/work-queue"
+      },
+      {
+        "label": "Route ROs",
+        "href": "/admin/replenishment-orders"
+      },
+      {
+        "label": "Receiving",
+        "href": "/admin/receiving"
+      },
+      {
+        "label": "Fulfillment",
+        "href": "/admin/fulfillment"
+      },
+      {
+        "label": "Exceptions",
+        "href": "/admin/exceptions"
+      },
+      {
+        "label": "24h Material Risk",
+        "href": "/admin/management/material-risk"
+      },
+      {
+        "label": "Supplier Shipments",
+        "href": "/admin/management/supplier-shipments"
+      },
+      {
+        "label": "Hot Calls",
+        "href": "/admin/management/hot-calls"
+      },
+      {
+        "label": "RO & Dock Performance",
+        "href": "/admin/management/performance"
+      },
+      {
+        "label": "Exceptions & Escalations",
+        "href": "/admin/management/exceptions"
+      },
+      {
+        "label": "Employee Activity",
+        "href": "/admin/management/employee-activity"
+      },
+      {
+        "label": "Shift Pass-Down",
+        "href": "/admin/management/shift-passdown"
+      },
+      {
+        "label": "Downtime",
+        "href": "/admin/management/downtime"
+      },
+      {
+        "label": "Operational Cost",
+        "href": "/admin/management/costs"
+      },
+      {
+        "label": "Inventory Monitor",
+        "href": "/admin/monitors/inventory"
+      },
+      {
+        "label": "RO Monitor",
+        "href": "/admin/monitors/ro"
+      },
+      {
+        "label": "Demand Adjustments",
+        "href": "/admin/monitors/adjustments"
+      },
+      {
+        "label": "Warehouse Health",
+        "href": "/admin/monitors/warehouse-health"
+      },
+      {
+        "label": "Inventory",
+        "href": "/admin/inventory"
+      },
+      {
+        "label": "License Plates",
+        "href": "/admin/license-plates"
+      },
+      {
+        "label": "Location Buckets",
+        "href": "/admin/buckets"
+      },
+      {
+        "label": "Locations",
+        "href": "/admin/locations"
+      },
+      {
+        "label": "Transactions",
+        "href": "/admin/transfers"
+      },
+      {
+        "label": "Trailers",
+        "href": "/admin/trailers"
+      },
+      {
+        "label": "Inventory Control",
+        "href": "/admin/inventory-control"
+      },
+      {
+        "label": "Cycle Counts",
+        "href": "/admin/counts"
+      },
+      {
+        "label": "Purchase Replenishment",
+        "href": "/admin/replenishment"
+      },
+      {
+        "label": "Products",
+        "href": "/admin/products"
+      },
+      {
+        "label": "Suppliers",
+        "href": "/admin/suppliers"
+      },
+      {
+        "label": "Customers",
+        "href": "/admin/customers"
+      },
+      {
+        "label": "Orders",
+        "href": "/admin/orders"
+      },
+      {
+        "label": "Purchasing",
+        "href": "/admin/purchasing"
+      },
+      {
+        "label": "Team & Access",
+        "href": "/admin/team"
+      },
+      {
+        "label": "Reports",
+        "href": "/admin/reports"
+      },
+      {
+        "label": "Material Audit",
+        "href": "/admin/material-audit"
+      },
+      {
+        "label": "Activity & Audit",
+        "href": "/admin/audit"
+      },
+      {
+        "label": "Cost Settings",
+        "href": "/admin/management/cost-settings"
+      },
+      {
+        "label": "Website CMS",
+        "href": "/admin/cms"
+      },
+      {
+        "label": "Settings",
+        "href": "/admin/settings"
+      },
+      {
+        "label": "Printable Labels",
+        "href": "/admin/labels"
+      }
+    ]
+  },
+  {
+    "width": 390,
+    "person": 3,
+    "links": [
+      {
+        "label": "Command",
+        "href": "/admin/command"
+      },
+      {
+        "label": "Work Queue",
+        "href": "/admin/work-queue"
+      },
+      {
+        "label": "Route ROs",
+        "href": "/admin/replenishment-orders"
+      },
+      {
+        "label": "Exceptions",
+        "href": "/admin/exceptions"
+      },
+      {
+        "label": "Inventory Monitor",
+        "href": "/admin/monitors/inventory"
+      },
+      {
+        "label": "RO Monitor",
+        "href": "/admin/monitors/ro"
+      },
+      {
+        "label": "Demand Adjustments",
+        "href": "/admin/monitors/adjustments"
+      },
+      {
+        "label": "Warehouse Health",
+        "href": "/admin/monitors/warehouse-health"
+      },
+      {
+        "label": "Inventory",
+        "href": "/admin/inventory"
+      },
+      {
+        "label": "License Plates",
+        "href": "/admin/license-plates"
+      },
+      {
+        "label": "Location Buckets",
+        "href": "/admin/buckets"
+      },
+      {
+        "label": "Locations",
+        "href": "/admin/locations"
+      },
+      {
+        "label": "Transactions",
+        "href": "/admin/transfers"
+      },
+      {
+        "label": "Trailers",
+        "href": "/admin/trailers"
+      },
+      {
+        "label": "Inventory Control",
+        "href": "/admin/inventory-control"
+      },
+      {
+        "label": "Cycle Counts",
+        "href": "/admin/counts"
+      },
+      {
+        "label": "Purchase Replenishment",
+        "href": "/admin/replenishment"
+      },
+      {
+        "label": "Suppliers",
+        "href": "/admin/suppliers"
+      },
+      {
+        "label": "Purchasing",
+        "href": "/admin/purchasing"
+      },
+      {
+        "label": "Reports",
+        "href": "/admin/reports"
+      },
+      {
+        "label": "Material Audit",
+        "href": "/admin/material-audit"
+      },
+      {
+        "label": "Activity & Audit",
+        "href": "/admin/audit"
+      },
+      {
+        "label": "Printable Labels",
+        "href": "/admin/labels"
+      }
+    ]
+  },
+  {
+    "width": 390,
+    "person": 4,
+    "links": [
+      {
+        "label": "Work Queue",
+        "href": "/admin/work-queue"
+      },
+      {
+        "label": "Receiving",
+        "href": "/admin/receiving"
+      }
+    ]
+  },
+  {
+    "width": 390,
+    "person": 5,
+    "links": [
+      {
+        "label": "Work Queue",
+        "href": "/admin/work-queue"
+      },
+      {
+        "label": "Fulfillment",
+        "href": "/admin/fulfillment"
+      }
+    ]
+  },
+  {
+    "width": 390,
+    "person": 6,
+    "links": [
+      {
+        "label": "Work Queue",
+        "href": "/admin/work-queue"
+      },
+      {
+        "label": "Fulfillment",
+        "href": "/admin/fulfillment"
+      }
+    ]
+  },
+  {
+    "width": 390,
+    "person": 7,
+    "links": [
+      {
+        "label": "Command",
+        "href": "/admin/command"
+      },
+      {
+        "label": "Work Queue",
+        "href": "/admin/work-queue"
+      },
+      {
+        "label": "Route ROs",
+        "href": "/admin/replenishment-orders"
+      },
+      {
+        "label": "Exceptions",
+        "href": "/admin/exceptions"
+      },
+      {
+        "label": "Inventory Monitor",
+        "href": "/admin/monitors/inventory"
+      },
+      {
+        "label": "RO Monitor",
+        "href": "/admin/monitors/ro"
+      },
+      {
+        "label": "Demand Adjustments",
+        "href": "/admin/monitors/adjustments"
+      },
+      {
+        "label": "Warehouse Health",
+        "href": "/admin/monitors/warehouse-health"
+      },
+      {
+        "label": "Inventory",
+        "href": "/admin/inventory"
+      },
+      {
+        "label": "License Plates",
+        "href": "/admin/license-plates"
+      },
+      {
+        "label": "Location Buckets",
+        "href": "/admin/buckets"
+      },
+      {
+        "label": "Locations",
+        "href": "/admin/locations"
+      },
+      {
+        "label": "Transactions",
+        "href": "/admin/transfers"
+      },
+      {
+        "label": "Trailers",
+        "href": "/admin/trailers"
+      },
+      {
+        "label": "Inventory Control",
+        "href": "/admin/inventory-control"
+      },
+      {
+        "label": "Cycle Counts",
+        "href": "/admin/counts"
+      },
+      {
+        "label": "Reports",
+        "href": "/admin/reports"
+      },
+      {
+        "label": "Material Audit",
+        "href": "/admin/material-audit"
+      },
+      {
+        "label": "Activity & Audit",
+        "href": "/admin/audit"
+      },
+      {
+        "label": "Printable Labels",
+        "href": "/admin/labels"
+      }
+    ]
+  },
+  {
+    "width": 1440,
+    "person": 1,
+    "links": [
+      {
+        "label": "Command",
+        "href": "/admin/command"
+      },
+      {
+        "label": "Work Queue",
+        "href": "/admin/work-queue"
+      },
+      {
+        "label": "Route ROs",
+        "href": "/admin/replenishment-orders"
+      },
+      {
+        "label": "Receiving",
+        "href": "/admin/receiving"
+      },
+      {
+        "label": "Fulfillment",
+        "href": "/admin/fulfillment"
+      },
+      {
+        "label": "Exceptions",
+        "href": "/admin/exceptions"
+      },
+      {
+        "label": "24h Material Risk",
+        "href": "/admin/management/material-risk"
+      },
+      {
+        "label": "Supplier Shipments",
+        "href": "/admin/management/supplier-shipments"
+      },
+      {
+        "label": "Hot Calls",
+        "href": "/admin/management/hot-calls"
+      },
+      {
+        "label": "RO & Dock Performance",
+        "href": "/admin/management/performance"
+      },
+      {
+        "label": "Exceptions & Escalations",
+        "href": "/admin/management/exceptions"
+      },
+      {
+        "label": "Employee Activity",
+        "href": "/admin/management/employee-activity"
+      },
+      {
+        "label": "Shift Pass-Down",
+        "href": "/admin/management/shift-passdown"
+      },
+      {
+        "label": "Downtime",
+        "href": "/admin/management/downtime"
+      },
+      {
+        "label": "Operational Cost",
+        "href": "/admin/management/costs"
+      },
+      {
+        "label": "Inventory Monitor",
+        "href": "/admin/monitors/inventory"
+      },
+      {
+        "label": "RO Monitor",
+        "href": "/admin/monitors/ro"
+      },
+      {
+        "label": "Demand Adjustments",
+        "href": "/admin/monitors/adjustments"
+      },
+      {
+        "label": "Warehouse Health",
+        "href": "/admin/monitors/warehouse-health"
+      },
+      {
+        "label": "Inventory",
+        "href": "/admin/inventory"
+      },
+      {
+        "label": "License Plates",
+        "href": "/admin/license-plates"
+      },
+      {
+        "label": "Location Buckets",
+        "href": "/admin/buckets"
+      },
+      {
+        "label": "Locations",
+        "href": "/admin/locations"
+      },
+      {
+        "label": "Transactions",
+        "href": "/admin/transfers"
+      },
+      {
+        "label": "Trailers",
+        "href": "/admin/trailers"
+      },
+      {
+        "label": "Inventory Control",
+        "href": "/admin/inventory-control"
+      },
+      {
+        "label": "Cycle Counts",
+        "href": "/admin/counts"
+      },
+      {
+        "label": "Purchase Replenishment",
+        "href": "/admin/replenishment"
+      },
+      {
+        "label": "Products",
+        "href": "/admin/products"
+      },
+      {
+        "label": "Suppliers",
+        "href": "/admin/suppliers"
+      },
+      {
+        "label": "Customers",
+        "href": "/admin/customers"
+      },
+      {
+        "label": "Orders",
+        "href": "/admin/orders"
+      },
+      {
+        "label": "Purchasing",
+        "href": "/admin/purchasing"
+      },
+      {
+        "label": "Team & Access",
+        "href": "/admin/team"
+      },
+      {
+        "label": "Reports",
+        "href": "/admin/reports"
+      },
+      {
+        "label": "Material Audit",
+        "href": "/admin/material-audit"
+      },
+      {
+        "label": "Activity & Audit",
+        "href": "/admin/audit"
+      },
+      {
+        "label": "Cost Settings",
+        "href": "/admin/management/cost-settings"
+      },
+      {
+        "label": "Website CMS",
+        "href": "/admin/cms"
+      },
+      {
+        "label": "Settings",
+        "href": "/admin/settings"
+      },
+      {
+        "label": "Printable Labels",
+        "href": "/admin/labels"
+      }
+    ]
+  },
+  {
+    "width": 1440,
+    "person": 2,
+    "links": [
+      {
+        "label": "Command",
+        "href": "/admin/command"
+      },
+      {
+        "label": "Work Queue",
+        "href": "/admin/work-queue"
+      },
+      {
+        "label": "Route ROs",
+        "href": "/admin/replenishment-orders"
+      },
+      {
+        "label": "Receiving",
+        "href": "/admin/receiving"
+      },
+      {
+        "label": "Fulfillment",
+        "href": "/admin/fulfillment"
+      },
+      {
+        "label": "Exceptions",
+        "href": "/admin/exceptions"
+      },
+      {
+        "label": "24h Material Risk",
+        "href": "/admin/management/material-risk"
+      },
+      {
+        "label": "Supplier Shipments",
+        "href": "/admin/management/supplier-shipments"
+      },
+      {
+        "label": "Hot Calls",
+        "href": "/admin/management/hot-calls"
+      },
+      {
+        "label": "RO & Dock Performance",
+        "href": "/admin/management/performance"
+      },
+      {
+        "label": "Exceptions & Escalations",
+        "href": "/admin/management/exceptions"
+      },
+      {
+        "label": "Employee Activity",
+        "href": "/admin/management/employee-activity"
+      },
+      {
+        "label": "Shift Pass-Down",
+        "href": "/admin/management/shift-passdown"
+      },
+      {
+        "label": "Downtime",
+        "href": "/admin/management/downtime"
+      },
+      {
+        "label": "Operational Cost",
+        "href": "/admin/management/costs"
+      },
+      {
+        "label": "Inventory Monitor",
+        "href": "/admin/monitors/inventory"
+      },
+      {
+        "label": "RO Monitor",
+        "href": "/admin/monitors/ro"
+      },
+      {
+        "label": "Demand Adjustments",
+        "href": "/admin/monitors/adjustments"
+      },
+      {
+        "label": "Warehouse Health",
+        "href": "/admin/monitors/warehouse-health"
+      },
+      {
+        "label": "Inventory",
+        "href": "/admin/inventory"
+      },
+      {
+        "label": "License Plates",
+        "href": "/admin/license-plates"
+      },
+      {
+        "label": "Location Buckets",
+        "href": "/admin/buckets"
+      },
+      {
+        "label": "Locations",
+        "href": "/admin/locations"
+      },
+      {
+        "label": "Transactions",
+        "href": "/admin/transfers"
+      },
+      {
+        "label": "Trailers",
+        "href": "/admin/trailers"
+      },
+      {
+        "label": "Inventory Control",
+        "href": "/admin/inventory-control"
+      },
+      {
+        "label": "Cycle Counts",
+        "href": "/admin/counts"
+      },
+      {
+        "label": "Purchase Replenishment",
+        "href": "/admin/replenishment"
+      },
+      {
+        "label": "Products",
+        "href": "/admin/products"
+      },
+      {
+        "label": "Suppliers",
+        "href": "/admin/suppliers"
+      },
+      {
+        "label": "Customers",
+        "href": "/admin/customers"
+      },
+      {
+        "label": "Orders",
+        "href": "/admin/orders"
+      },
+      {
+        "label": "Purchasing",
+        "href": "/admin/purchasing"
+      },
+      {
+        "label": "Team & Access",
+        "href": "/admin/team"
+      },
+      {
+        "label": "Reports",
+        "href": "/admin/reports"
+      },
+      {
+        "label": "Material Audit",
+        "href": "/admin/material-audit"
+      },
+      {
+        "label": "Activity & Audit",
+        "href": "/admin/audit"
+      },
+      {
+        "label": "Cost Settings",
+        "href": "/admin/management/cost-settings"
+      },
+      {
+        "label": "Website CMS",
+        "href": "/admin/cms"
+      },
+      {
+        "label": "Settings",
+        "href": "/admin/settings"
+      },
+      {
+        "label": "Printable Labels",
+        "href": "/admin/labels"
+      }
+    ]
+  },
+  {
+    "width": 1440,
+    "person": 3,
+    "links": [
+      {
+        "label": "Command",
+        "href": "/admin/command"
+      },
+      {
+        "label": "Work Queue",
+        "href": "/admin/work-queue"
+      },
+      {
+        "label": "Route ROs",
+        "href": "/admin/replenishment-orders"
+      },
+      {
+        "label": "Exceptions",
+        "href": "/admin/exceptions"
+      },
+      {
+        "label": "Inventory Monitor",
+        "href": "/admin/monitors/inventory"
+      },
+      {
+        "label": "RO Monitor",
+        "href": "/admin/monitors/ro"
+      },
+      {
+        "label": "Demand Adjustments",
+        "href": "/admin/monitors/adjustments"
+      },
+      {
+        "label": "Warehouse Health",
+        "href": "/admin/monitors/warehouse-health"
+      },
+      {
+        "label": "Inventory",
+        "href": "/admin/inventory"
+      },
+      {
+        "label": "License Plates",
+        "href": "/admin/license-plates"
+      },
+      {
+        "label": "Location Buckets",
+        "href": "/admin/buckets"
+      },
+      {
+        "label": "Locations",
+        "href": "/admin/locations"
+      },
+      {
+        "label": "Transactions",
+        "href": "/admin/transfers"
+      },
+      {
+        "label": "Trailers",
+        "href": "/admin/trailers"
+      },
+      {
+        "label": "Inventory Control",
+        "href": "/admin/inventory-control"
+      },
+      {
+        "label": "Cycle Counts",
+        "href": "/admin/counts"
+      },
+      {
+        "label": "Purchase Replenishment",
+        "href": "/admin/replenishment"
+      },
+      {
+        "label": "Suppliers",
+        "href": "/admin/suppliers"
+      },
+      {
+        "label": "Purchasing",
+        "href": "/admin/purchasing"
+      },
+      {
+        "label": "Reports",
+        "href": "/admin/reports"
+      },
+      {
+        "label": "Material Audit",
+        "href": "/admin/material-audit"
+      },
+      {
+        "label": "Activity & Audit",
+        "href": "/admin/audit"
+      },
+      {
+        "label": "Printable Labels",
+        "href": "/admin/labels"
+      }
+    ]
+  },
+  {
+    "width": 1440,
+    "person": 4,
+    "links": [
+      {
+        "label": "Work Queue",
+        "href": "/admin/work-queue"
+      },
+      {
+        "label": "Receiving",
+        "href": "/admin/receiving"
+      }
+    ]
+  },
+  {
+    "width": 1440,
+    "person": 5,
+    "links": [
+      {
+        "label": "Work Queue",
+        "href": "/admin/work-queue"
+      },
+      {
+        "label": "Fulfillment",
+        "href": "/admin/fulfillment"
+      }
+    ]
+  },
+  {
+    "width": 1440,
+    "person": 6,
+    "links": [
+      {
+        "label": "Work Queue",
+        "href": "/admin/work-queue"
+      },
+      {
+        "label": "Fulfillment",
+        "href": "/admin/fulfillment"
+      }
+    ]
+  },
+  {
+    "width": 1440,
+    "person": 7,
+    "links": [
+      {
+        "label": "Command",
+        "href": "/admin/command"
+      },
+      {
+        "label": "Work Queue",
+        "href": "/admin/work-queue"
+      },
+      {
+        "label": "Route ROs",
+        "href": "/admin/replenishment-orders"
+      },
+      {
+        "label": "Exceptions",
+        "href": "/admin/exceptions"
+      },
+      {
+        "label": "Inventory Monitor",
+        "href": "/admin/monitors/inventory"
+      },
+      {
+        "label": "RO Monitor",
+        "href": "/admin/monitors/ro"
+      },
+      {
+        "label": "Demand Adjustments",
+        "href": "/admin/monitors/adjustments"
+      },
+      {
+        "label": "Warehouse Health",
+        "href": "/admin/monitors/warehouse-health"
+      },
+      {
+        "label": "Inventory",
+        "href": "/admin/inventory"
+      },
+      {
+        "label": "License Plates",
+        "href": "/admin/license-plates"
+      },
+      {
+        "label": "Location Buckets",
+        "href": "/admin/buckets"
+      },
+      {
+        "label": "Locations",
+        "href": "/admin/locations"
+      },
+      {
+        "label": "Transactions",
+        "href": "/admin/transfers"
+      },
+      {
+        "label": "Trailers",
+        "href": "/admin/trailers"
+      },
+      {
+        "label": "Inventory Control",
+        "href": "/admin/inventory-control"
+      },
+      {
+        "label": "Cycle Counts",
+        "href": "/admin/counts"
+      },
+      {
+        "label": "Reports",
+        "href": "/admin/reports"
+      },
+      {
+        "label": "Material Audit",
+        "href": "/admin/material-audit"
+      },
+      {
+        "label": "Activity & Audit",
+        "href": "/admin/audit"
+      },
+      {
+        "label": "Printable Labels",
+        "href": "/admin/labels"
+      }
+    ]
+  }
+]
