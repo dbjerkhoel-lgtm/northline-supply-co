@@ -26,6 +26,9 @@
 .admin-app .admin-demo-label { background: #17233d; border-color: #384865; color: #dce7fa; }
 .admin-app .admin-demo-label small { color: #b4c8e0; }
 .admin-app > aside nav > b { color: #a6b8dc; }
+@media screen and (min-width: 701px) {
+  .admin-app.admin-command-landing .management-switcher { display: none; }
+}
 .admin-processes { margin-bottom: 24px; min-width: 0; }
 .admin-processes > h1 { font-size: 24px; margin: 0 0 16px; line-height: 1.2; }
 .admin-processes > section { margin-bottom: 16px; }
