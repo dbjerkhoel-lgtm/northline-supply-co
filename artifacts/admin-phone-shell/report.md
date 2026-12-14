@@ -6,7 +6,9 @@ Based on live version 14 and GitHub 8cd6161.
 Final saved Sites version 16, source c18654aeb486dd2dedff83665a9c295014750a30.
 Version 16 includes the existing Warehouse Floor link in More and supersedes the intermediate saved version 15.
 
-Publication is blocked. Automatic approval review rejected deploying version 15 because Doug had explicitly approved version 14 only. No deployment retry was attempted. Final version 16 is ready for Doug's approval. Live version 14 remains unchanged at https://northline-preview.handsinthesmoke.com/admin .
+Doug explicitly approved saved version 16. It is now deployed successfully to the existing public Northline Site at https://northline-preview.handsinthesmoke.com/admin .
+Deployment appgdep_6b1ff2355df88191b61f1b536322f687.
+Implementation GitHub commit 2110c4eb0d3863a44ab949214b95c3e0e8904931.
 
 ## Result
 
@@ -56,7 +58,27 @@ All seven desktop before-and-after screenshot files matched byte for byte.
 - TypeScript, full source ESLint and production build passed. The final Warehouse Floor link addition was linted and rebuilt, then all rendered checks were rerun.
 
 The first shell prototype had delayed scroll restoration on dismissal and weak title contrast. Both were corrected before final verification.
-The check used Chrome mobile emulation. No physical phone or live version 16 verification is claimed.
-Doug's phone and Muse's live check follow deployment approval.
+The checks used Chrome mobile emulation. No physical phone test is claimed.
+Doug's phone and Muse's independent verification remain their final gates.
 
 Exact role results are in preview-checks.json. The live version 14 baseline results are in before-checks.json.
+
+## Live version 16 verification
+
+The saved version was published directly after approval. No application code changed during deployment.
+All seven roles passed on the public custom domain at 390 by 844 and 1440 by 844.
+All 41 destinations opened using More and the destination link on mobile.
+Role lists matched version 14 exactly. Primary destinations remained subsets of each role's existing access.
+Content appeared in the first screenful. Preview as and bottom navigation remained reachable.
+No horizontal page overflow occurred. Escape and Close dismissed the menu and restored scrolling.
+Exact check results are recorded in live-checks.json.
+
+| Person | Live phone | Live More menu | Live desktop |
+| --- | --- | --- | --- |
+| Elena North | [390px](live-1-390.png) | [Menu](live-menu-1-390.png) | [1440px](live-1-1440.png) |
+| Rina Patel | [390px](live-2-390.png) | [Menu](live-menu-2-390.png) | [1440px](live-2-1440.png) |
+| Avery Moss | [390px](live-3-390.png) | [Menu](live-menu-3-390.png) | [1440px](live-3-1440.png) |
+| Maya Chen | [390px](live-4-390.png) | [Menu](live-menu-4-390.png) | [1440px](live-4-1440.png) |
+| Nia Cole | [390px](live-5-390.png) | [Menu](live-menu-5-390.png) | [1440px](live-5-1440.png) |
+| Theo Grant | [390px](live-6-390.png) | [Menu](live-menu-6-390.png) | [1440px](live-6-1440.png) |
+| Sam Lee | [390px](live-7-390.png) | [Menu](live-menu-7-390.png) | [1440px](live-7-1440.png) |
