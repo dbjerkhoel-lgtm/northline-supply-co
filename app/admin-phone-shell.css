@@ -1,0 +1,36 @@
+.admin-phone-shell, .admin-mobile-identity, .admin-mobile-home { display: none; }
+@media screen and (max-width: 700px) {
+  .admin-app > aside, .admin-app .admin-processes { display: none; }
+  .admin-app .admin-desktop-home { display: none; }
+  .admin-app .admin-mobile-home { display: block; }
+  .admin-app .admin-main > header { position: sticky; top: 0; z-index: 35; padding: 10px 14px 12px; background: #0b1730; color: #f1f7ff; border-bottom: 1px solid #488ca1; box-shadow: 0 5px 22px #050b1933; gap: 8px; }
+  .admin-app .admin-main > header > div { gap: 3px; }
+  .admin-mobile-identity { display: block; font-size: 10px; font-weight: 800; letter-spacing: .12em; color: #71e8ef; }
+  .admin-app .admin-main > header b { font-size: 16px; line-height: 1.25; color: #f1f7ff; }
+  .admin-app .admin-main > header small, .admin-app .admin-main > header .mobile-brand, .admin-app .admin-main > header > a { display: none; }
+  .admin-app .admin-main > header label { width: 100%; display: flex; align-items: center; justify-content: space-between; margin: 0; color: #bdd0e9; font-size: 12px; }
+  .admin-app .admin-main > header select { flex: 1; max-width: 280px; color: #edf9ff; background: #182a46; border: 1px solid #436782; border-radius: 7px; min-height: 44px; }
+  .admin-app .admin-main > main { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+  .admin-app :is(.management-switcher, .monitor-switcher) { display: none; }
+  .admin-phone-shell { display: block; }
+  .admin-bottom-bar { position: fixed; z-index: 60; bottom: 0; left: 0; right: 0; display: flex; padding: 7px 6px calc(7px + env(safe-area-inset-bottom, 0px)); background: #08152b; border-top: 1px solid #4fc1d6; box-shadow: 0 -7px 26px #07122a33; }
+  .admin-bottom-bar :is(a,button) { flex: 1; min-width: 0; min-height: 55px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 5px; padding: 5px 2px; color: #c2d2eb; border: 0; background: transparent; border-radius: 8px; font-size: 10px; font-weight: 700; line-height: 1.2; text-align: center; }
+  .admin-bottom-bar svg { width: 22px; height: 22px; }
+  .admin-bottom-bar [aria-current] { color: #80f4ff; background: #183c56; box-shadow: inset 0 2px #6cedf9; }
+  .admin-bottom-bar button { color: #c6b9ff; }
+  .admin-bottom-bar :is(a,button):focus-visible { outline: 2px solid #80efff; outline-offset: -2px; }
+  .admin-process-sheet { padding: 0; border: 1px solid #518493; border-radius: 20px 20px 0 0; margin: auto 0 0; max-width: none; width: 100%; max-height: min(87dvh, 820px); color: #edf6ff; background: #0b1730; overflow: hidden; box-shadow: 0 -16px 60px #02081680; }
+  .admin-process-sheet::backdrop { background: #020917b8; backdrop-filter: blur(5px); }
+  .admin-sheet-surface { display: flex; flex-direction: column; max-height: min(87dvh, 820px); }
+  .admin-sheet-surface > header { flex: none; display: flex; align-items: center; gap: 12px; justify-content: space-between; padding: 20px 16px 14px; border-bottom: 1px solid #334967; }
+  .admin-sheet-surface small { font-size: 10px; color: #78e8f1; letter-spacing: .1em; }
+  .admin-sheet-surface h2 { font-size: 19px; line-height: 1.2; margin: 5px 0 0; }
+  .admin-sheet-surface > header button { min-width: 44px; height: 44px; background: #203452; color: #f0f7ff; border: 1px solid #6b729e; border-radius: 50%; }
+  .admin-sheet-list { overflow-y: auto; overscroll-behavior: contain; padding: 0 16px calc(20px + env(safe-area-inset-bottom, 0px)); }
+  .admin-sheet-list nav { margin: 18px 0; }
+  .admin-sheet-list h3 { font-size: 11px; letter-spacing: .09em; color: #bdadff; margin: 0 0 8px; }
+  .admin-sheet-list a { display: flex; align-items: center; min-height: 48px; gap: 12px; padding: 12px; border-bottom: 1px solid #2c405d; font-size: 15px; line-height: 1.4; }
+  .admin-sheet-list a svg { width: 20px; height: 20px; flex: none; color: #7bd9e9; }
+  .admin-sheet-list a[aria-current] { background: #17384f; color: #86f2fa; border-radius: 5px; }
+  .admin-app + .toast { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+}
