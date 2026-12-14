@@ -26,6 +26,15 @@
 .admin-app .admin-demo-label { background: #17233d; border-color: #384865; color: #dce7fa; }
 .admin-app .admin-demo-label small { color: #b4c8e0; }
 .admin-app > aside nav > b { color: #a6b8dc; }
+.admin-processes { margin-bottom: 24px; min-width: 0; }
+.admin-processes > h1 { font-size: 24px; margin: 0 0 16px; line-height: 1.2; }
+.admin-processes > section { margin-bottom: 16px; }
+.admin-processes h2 { font-size: 12px; letter-spacing: .08em; color: #526b88; margin: 0 0 8px; }
+.admin-processes > section > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: 8px; }
+.admin-processes a { display: flex; align-items: center; gap: 10px; min-height: 48px; min-width: 0; padding: 12px; border: 1px solid #a9c7e4; border-radius: 4px; background: #fff; color: #18344f; font-size: 14px; line-height: 1.4; }
+.admin-processes a:hover, .admin-processes a:focus-visible { background: #def7fc; outline: 2px solid #287a99; outline-offset: 1px; }
+.admin-processes a span { flex: 1; overflow-wrap: normal; }
+.admin-processes a svg { width: 18px; height: 18px; flex: none; }
 .admin-app > aside nav a { color: #bfcee6; min-height: 42px; font-size: .8125rem; }
 .admin-app > aside nav a:is(:hover, .active) { color: #f5fbff; background: #1f3552; }
 .admin-app > aside nav a.active { border-left-color: #79e6f7; box-shadow: inset 0 0 0 1px #78dfff14; }
@@ -201,11 +210,13 @@
 }
 
 @media screen and (max-width: 700px) {
+  /* Home lists every process below Preview as. Subpages retain the full sidebar. */
+  .admin-app:has(.admin-processes) > aside nav { display: none; }
   .hits-bar:has(+ .admin-app) nav button { min-width: 44px; min-height: 44px; }
   .admin-app { width: 100%; max-width: 100%; font-size: 1rem; }
   .admin-app * { min-width: 0; }
   .admin-app > aside { padding: 6px 10px; max-width: 100%; border-color: #344867; }
-  /* Preserve the existing route-specific nav visibility. Only visible groups reflow. */
+  /* Every role-authorized process remains reachable on phones. */
   .admin-app > aside nav {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
