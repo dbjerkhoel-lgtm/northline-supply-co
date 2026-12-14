@@ -4,9 +4,10 @@ Counter item db4a8ec9-3bdd-49ce-a35c-f8337fc95fa5.
 
 Based on live version 16 and GitHub 7dac252.
 Saved Sites version 17, source ea5ad870d07ae71e11ed85815e7e845188bdf3d4.
-Publication is awaiting Doug's explicit approval for version 17. His last approval covered version 16.
-Project AGENTS.md requires explicit authorization for a Sites deployment.
-No deployment attempt was made for version 17. Version 16 remains live at https://northline-preview.handsinthesmoke.com/admin .
+Doug explicitly approved saved version 17. Publication succeeded on the existing Northline public Site.
+Live admin https://northline-preview.handsinthesmoke.com/admin .
+Deployment appgdep_6b1ff916ba2481919bfade2c9c564fbb.
+Implementation GitHub commit 104705c9d3c3e2256b566f49c7da1c1407eb1b8b.
 
 ## Changes
 
@@ -54,5 +55,32 @@ Exact browser check results are in preview-checks.json.
 
 The first rendered check caught an older CSS rule overriding the desktop Command-tab hiding rule. Specificity was corrected before final verification.
 Phone comparison captures were taken with the same focus and menu interactions as version 16.
-Chrome phone emulation was used. No physical-device or live version 17 verification is claimed.
-Doug's laptop review and Muse's independent live verification follow deployment approval.
+Chrome phone emulation was used. No physical-device verification is claimed.
+Doug's laptop review and Muse's independent verification remain their final gates.
+
+## Live version 17 verification
+
+The approved saved version was deployed directly. No application code changed during publication.
+The initial live check reached the previous menu during deployment propagation.
+Both the custom domain and platform hostname subsequently served the corrected Command page.
+The complete live check was then rerun and passed.
+
+All seven desktop roles have exactly one visible link label for each sidebar entry.
+The full sidebar href lists match version 14 exactly.
+The next-24-hours dashboard or associate Work Queue appears within the first screenful.
+All 41 destinations opened through actual desktop sidebar clicks.
+The performance page retained its existing management tab strip.
+No horizontal page overflow occurred at 1440px or 390px.
+All seven live phone screenshots are byte-identical to version 16.
+Mobile More retained every existing role destination and passed dismissal checks.
+Exact results are in live-checks.json.
+
+| Person | Live desktop | Live phone |
+| --- | --- | --- |
+| Elena North | [1440px](live-1-1440.png) | [390px](live-1-390.png) |
+| Rina Patel | [1440px](live-2-1440.png) | [390px](live-2-390.png) |
+| Avery Moss | [1440px](live-3-1440.png) | [390px](live-3-390.png) |
+| Maya Chen | [1440px](live-4-1440.png) | [390px](live-4-390.png) |
+| Nia Cole | [1440px](live-5-1440.png) | [390px](live-5-390.png) |
+| Theo Grant | [1440px](live-6-1440.png) | [390px](live-6-390.png) |
+| Sam Lee | [1440px](live-7-1440.png) | [390px](live-7-390.png) |

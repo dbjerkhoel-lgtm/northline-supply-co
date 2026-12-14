@@ -1,0 +1,114 @@
+[
+  {
+    "width": 1440,
+    "person": 1,
+    "entries": 41,
+    "uniqueDesktopLabels": true,
+    "mobileIdentical": false,
+    "passed": true
+  },
+  {
+    "width": 1440,
+    "person": 2,
+    "entries": 41,
+    "uniqueDesktopLabels": true,
+    "mobileIdentical": false,
+    "passed": true
+  },
+  {
+    "width": 1440,
+    "person": 3,
+    "entries": 23,
+    "uniqueDesktopLabels": true,
+    "mobileIdentical": false,
+    "passed": true
+  },
+  {
+    "width": 1440,
+    "person": 4,
+    "entries": 2,
+    "uniqueDesktopLabels": true,
+    "mobileIdentical": false,
+    "passed": true
+  },
+  {
+    "width": 1440,
+    "person": 5,
+    "entries": 2,
+    "uniqueDesktopLabels": true,
+    "mobileIdentical": false,
+    "passed": true
+  },
+  {
+    "width": 1440,
+    "person": 6,
+    "entries": 2,
+    "uniqueDesktopLabels": true,
+    "mobileIdentical": false,
+    "passed": true
+  },
+  {
+    "width": 1440,
+    "person": 7,
+    "entries": 20,
+    "uniqueDesktopLabels": true,
+    "mobileIdentical": false,
+    "passed": true
+  },
+  {
+    "width": 390,
+    "person": 1,
+    "entries": 41,
+    "uniqueDesktopLabels": false,
+    "mobileIdentical": true,
+    "passed": true
+  },
+  {
+    "width": 390,
+    "person": 2,
+    "entries": 41,
+    "uniqueDesktopLabels": false,
+    "mobileIdentical": true,
+    "passed": true
+  },
+  {
+    "width": 390,
+    "person": 3,
+    "entries": 23,
+    "uniqueDesktopLabels": false,
+    "mobileIdentical": true,
+    "passed": true
+  },
+  {
+    "width": 390,
+    "person": 4,
+    "entries": 2,
+    "uniqueDesktopLabels": false,
+    "mobileIdentical": true,
+    "passed": true
+  },
+  {
+    "width": 390,
+    "person": 5,
+    "entries": 2,
+    "uniqueDesktopLabels": false,
+    "mobileIdentical": true,
+    "passed": true
+  },
+  {
+    "width": 390,
+    "person": 6,
+    "entries": 2,
+    "uniqueDesktopLabels": false,
+    "mobileIdentical": true,
+    "passed": true
+  },
+  {
+    "width": 390,
+    "person": 7,
+    "entries": 20,
+    "uniqueDesktopLabels": false,
+    "mobileIdentical": true,
+    "passed": true
+  }
+]
